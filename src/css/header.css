@@ -1,0 +1,117 @@
+/* ── Top header (menu · mode · toolbar · popover trigger) ── */
+
+.header {
+  display: flex;
+  align-items: center;
+  padding: 8px 8px 8px;
+  position: relative;
+  z-index: 20;
+  gap: 0;
+}
+
+/* ── Hamburger / settings menu ── */
+
+.menu-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  border-radius: 7px;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background 0.35s, color 0.35s, border-color 0.35s;
+}
+
+.menu-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+}
+
+.menu-btn:active {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.menu-btn.active {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+}
+
+#btn-menu svg {
+  display: block;
+  transform-origin: 50% 50%;
+  transition: transform 0.32s ease;
+}
+
+#btn-menu.active svg {
+  transform: rotate(90deg);
+}
+
+/* ── Vertical rule + right-aligned header slot ── */
+
+.header-sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+  margin: 0 8px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+
+.caption-reminder {
+  white-space: nowrap;
+  font-size: var(--text-size-small);
+  color: var(--caption-reminder-text);
+  background: var(--caption-reminder-bg);
+  border: 1px solid var(--caption-reminder-border);
+  border-radius: 4px;
+  padding: 3px 10px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(100%);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.caption-reminder.visible {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* ── Folder load progress (canvas morse + fill; under header) ── */
+
+.progress-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: var(--progress-bar-height);
+  z-index: 30;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.progress-bar__canvas {
+  display: block;
+  width: 100%;
+  height: var(--progress-bar-height);
+  vertical-align: top;
+}
+
+.progress-bar.active {
+  opacity: 1;
+}

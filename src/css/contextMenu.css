@@ -1,0 +1,112 @@
+/* ── Custom context menu (replaces WebKit / native `contextmenu`) ── */
+
+#app-context-menu {
+  --app-ctx-z: 14000;
+
+  position: fixed;
+  z-index: var(--app-ctx-z);
+  left: 0;
+  top: 0;
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  padding: 4px 4px;
+  font-size: var(--text-size-small);
+  line-height: 1.35;
+  color: var(--text);
+  background: rgba(30, 30, 30, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: none;
+  border-radius: 6px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
+  user-select: none;
+  -webkit-user-select: none;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateZ(0);
+  transition:
+    opacity 0.1s ease,
+    visibility 0s linear 0.1s;
+}
+
+.app-context-menu__destinations {
+  display: grid;
+  grid-template-rows: repeat(var(--move-rows, 1), auto);
+  grid-template-columns: repeat(var(--move-columns, 1), minmax(0, var(--move-column-width, 180px)));
+  grid-auto-flow: column;
+  gap: 1px 8px;
+  padding: 3px 5px 3px 13px;
+  color: var(--text-dim);
+}
+.app-context-menu__destinations .app-context-menu__item {
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-context-menu__section-title {
+  padding: 3px 8px;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+#app-context-menu.is-open {
+  visibility: visible;
+  opacity: 1;
+  transition:
+    opacity 0.1s ease,
+    visibility 0s linear 0s;
+}
+
+#app-context-menu[hidden] {
+  display: none !important;
+}
+
+.app-context-menu__item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: default;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.app-context-menu__item:hover,
+.app-context-menu__item:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  outline: none;
+}
+
+.app-context-menu__item:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.app-context-menu__item--danger {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.app-context-menu__item--danger:hover,
+.app-context-menu__item--danger:focus-visible {
+  background: var(--danger);
+  color: var(--text);
+}
+
+
+.app-context-menu__sep {
+  height: 1px;
+  margin: 4px 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 0;
+  padding: 0;
+  pointer-events: none;
+}

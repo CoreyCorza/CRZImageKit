@@ -1,0 +1,260 @@
+/* ── Full-screen image preview (grid thumbnail click) ── */
+
+.image-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 13000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Bottom padding is always reserved so toggling the crop toolbar doesn't
+     shift the image up/down (see .viewer-crop-toolbar). */
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(76px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.863);
+  cursor: default;
+}
+
+.image-viewer[hidden] {
+  display: none !important;
+}
+
+/* The frame shrinks to the image, so the image stays dead-centered in the
+   viewport (flex-centered by .image-viewer). The caption panel is positioned
+   OUT OF FLOW at the image's right edge, so it never shifts the image. The
+   image's max-width reserves symmetric room so the panel stays on-screen. */
+.image-viewer__frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* Caption editor hugging the right edge of the image. */
+.image-viewer__caption-panel {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  height: 100%;
+  min-height: min(260px, calc(100vh - 96px));
+  margin-left: 12px;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: default;
+}
+
+.image-viewer__caption-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.image-viewer__caption-title {
+  font-size: var(--text-size-xsmall);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.image-viewer__caption-status {
+  font-size: var(--text-size-xsmall);
+  color: var(--text-dim);
+  opacity: 0.85;
+}
+
+/* Match the grid thumbnail caption inputs (same grey + inherited font size). */
+.image-viewer__caption-input {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  margin: 0;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 4px;
+  font: inherit;
+  font-size: var(--caption-textarea-font-size, var(--text-size-small));
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--text-dim);
+  background: rgba(66, 66, 66, 0.719);
+  transition: background 0.15s ease;
+}
+
+.image-viewer__caption-input::placeholder {
+  color: var(--text-dim);
+  opacity: 0.75;
+}
+
+.image-viewer__caption-input:focus {
+  outline: none;
+  background: rgba(77, 77, 77, 0.459);
+}
+
+.image-viewer__img {
+  max-width: calc(100vw - 720px);
+  max-height: calc(100vh - 96px);
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  object-position: center;
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  border-radius: 4px;
+}
+
+/* Thumbnail: zoom-in cursor only outside select mode */
+.thumb-cell__image-wrap > img {
+  cursor: zoom-in;
+}
+
+.grid-container.select-mode .thumb-cell__image-wrap > img {
+  cursor: pointer;
+}
+
+/* Image position counter, shown in the reserved bottom band when not cropping. */
+.viewer-counter {
+  position: fixed;
+  left: 50%;
+  bottom: max(26px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 13050;
+  padding: 4px 12px;
+  font-size: var(--text-size-small);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  background: rgba(30, 30, 30, 0.6);
+  border-radius: 999px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.viewer-counter[hidden] {
+  display: none;
+}
+
+/* ── Crop tool (press "c" in the viewer) ── */
+
+.viewer-crop-layer {
+  position: fixed;
+  z-index: 13100;
+  /* Only the selection box itself is interactive; clicks elsewhere are ignored
+     while crop mode is active (handled in JS). */
+  pointer-events: none;
+}
+
+.viewer-crop-sel {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  outline: 1px solid rgba(0, 0, 0, 0.45);
+  /* Dim everything outside the selection to focus the crop. */
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+  cursor: move;
+  touch-action: none;
+}
+
+/* Rule-of-thirds guide lines inside the selection. */
+.viewer-crop-sel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.3) 0 0) 33.33% 0 / 1px 100% no-repeat,
+    linear-gradient(rgba(255, 255, 255, 0.3) 0 0) 66.66% 0 / 1px 100% no-repeat,
+    linear-gradient(rgba(255, 255, 255, 0.3) 0 0) 0 33.33% / 100% 1px no-repeat,
+    linear-gradient(rgba(255, 255, 255, 0.3) 0 0) 0 66.66% / 100% 1px no-repeat;
+}
+
+/* Invisible, generous grab strips centered on each border (and corner) so the
+   user only needs to be near an edge, not on the exact handle. */
+.viewer-crop-grab {
+  position: absolute;
+  background: transparent;
+  touch-action: none;
+}
+
+.viewer-crop-grab--n { left: 0; right: 0; top: 0;    height: 22px; transform: translateY(-50%); cursor: ns-resize; }
+.viewer-crop-grab--s { left: 0; right: 0; top: 100%; height: 22px; transform: translateY(-50%); cursor: ns-resize; }
+.viewer-crop-grab--w { top: 0; bottom: 0; left: 0;    width: 22px; transform: translateX(-50%); cursor: ew-resize; }
+.viewer-crop-grab--e { top: 0; bottom: 0; left: 100%; width: 22px; transform: translateX(-50%); cursor: ew-resize; }
+
+.viewer-crop-grab--nw { left: 0;    top: 0;    width: 30px; height: 30px; transform: translate(-50%, -50%); cursor: nwse-resize; }
+.viewer-crop-grab--ne { left: 100%; top: 0;    width: 30px; height: 30px; transform: translate(-50%, -50%); cursor: nesw-resize; }
+.viewer-crop-grab--se { left: 100%; top: 100%; width: 30px; height: 30px; transform: translate(-50%, -50%); cursor: nwse-resize; }
+.viewer-crop-grab--sw { left: 0;    top: 100%; width: 30px; height: 30px; transform: translate(-50%, -50%); cursor: nesw-resize; }
+
+.viewer-crop-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+  border-radius: 2px;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+
+.viewer-crop-handle--nw { left: 0;    top: 0;    cursor: nwse-resize; }
+.viewer-crop-handle--n  { left: 50%;  top: 0;    cursor: ns-resize; }
+.viewer-crop-handle--ne { left: 100%; top: 0;    cursor: nesw-resize; }
+.viewer-crop-handle--e  { left: 100%; top: 50%;  cursor: ew-resize; }
+.viewer-crop-handle--se { left: 100%; top: 100%; cursor: nwse-resize; }
+.viewer-crop-handle--s  { left: 50%;  top: 100%; cursor: ns-resize; }
+.viewer-crop-handle--sw { left: 0;    top: 100%; cursor: nesw-resize; }
+.viewer-crop-handle--w  { left: 0;    top: 50%;  cursor: ew-resize; }
+
+.viewer-crop-toolbar {
+  position: fixed;
+  z-index: 13101;
+  display: flex;
+  gap: 10px;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.viewer-crop-btn {
+  padding: 6px 16px;
+  font: inherit;
+  font-size: var(--text-size-small);
+  font-weight: 600;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--text);
+  background: rgba(30, 30, 30, 0.92);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.viewer-crop-btn--confirm { background: var(--accent, #6366f1); color: #fff; }
+.viewer-crop-btn--confirm:hover { filter: brightness(1.08); }
+.viewer-crop-btn--cancel:hover { background: rgba(255, 255, 255, 0.14); }
+
+/* Brief highlight pulse on the thumbnail when closing the viewer */
+@keyframes viewer-flash {
+  0%   { background: rgba(255, 255, 255, 0); }
+  30%  { background: rgba(255, 255, 255, 0.35); }
+  100% { background: rgba(255, 255, 255, 0); }
+}
+
+.thumb-cell--viewer-flash {
+  animation: viewer-flash 0.7s ease-out;
+}

@@ -1,0 +1,164 @@
+/* ── Global reset ── */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── Design tokens (:root) ── */
+
+:root {
+  interpolate-size: allow-keywords;
+  -webkit-focus-ring-color: transparent;
+
+  --bg: #181818;
+  --widget1: #0f0f0f;
+  --widget2: #0a0a0a;
+  --widget-focus-border: #85858528;
+
+  --bg-panel-bg: #25252521;
+  --bg-panel-border: #ff000000;
+  --bg-caption-panel: #161616fd;
+
+  --verify-flag-color: #ff6b6b;
+  --text: #cacaca;
+  --text-dim: #a1a1aa;
+  --text-size-xsmall: 11px;
+  --text-size-small: 11px;
+  --text-size-medium: 12px;
+
+  --accent: #7363ff;
+  --accent-dim: #7363ff17;
+  /* Header folder-load progress (canvas; read in morseProgressBar.js) */
+  --progress-bar-height: 2px;
+  --progress-morse-frontier-w: 150px;
+  --progress-morse-spawn-rate: 0.05;
+  --progress-morse-fade-speed: 2;
+  /* Thumbnail pulse-bar spinner (thumbPulseSpinner.js) */
+  --thumb-pulse-w: 56px;
+  --thumb-pulse-h: 20px;
+  --thumb-pulse-speed: 55;
+  --thumb-pulse-spawn: 0.06;
+  --thumb-pulse-fade: 2;
+  --thumb-pulse-baseline-a: 0.15;
+  --check-grid-alert-bg: rgba(168, 42, 42, 0.219);
+  --danger: #c93737;
+  --danger-dim: #ef444417;
+  --context-menu-danger-hover-bg: rgba(201, 55, 55, 0.18);
+  --context-menu-danger-hover-fg: #f0a0a0;
+  --context-menu-danger-focus-ring: rgba(201, 55, 55, 0.5);
+  --scrollbar-track: rgba(161, 161, 170, 0);
+  --scrollbar-thumb: rgba(161, 161, 170, 0.2);
+  --scrollbar-thumb-hover: rgba(161, 161, 170, 0.35);
+  --scrollbar-size: 8px;
+
+  --toolbar-height: 36px;
+  --toolbar-slot-sep: rgba(255, 255, 255, 0.06);
+  --toolpanel-rail-width: 40px;
+  /* Side panel section tabs (horizontal icon bar) */
+  --panel-tab-btn-size: 28px;
+  --panel-tab-bar-gap: 2px;
+  --panel-tab-bar-separator: rgba(255, 255, 255, 0.08);
+  --panel-tab-btn-bg-hover: rgb(37, 37, 37);
+  --cell-size: 160px;
+  --cell-gap: 6px;
+  --shimmer-base: #18181b;
+  --shimmer-shine: #27272a;
+
+  /* Panel text fields + custom dropdowns: shared keyboard / press highlight */
+  --panel-widget-focus-border: rgba(255, 255, 255, 0.26);
+  --panel-widget-focus-ring: rgba(255, 255, 255, 0.09);
+
+  /* Native <select> (appearance reset + option list) */
+  --select-bg: rgba(0, 0, 0, 0.32);
+  --select-bg-hover: rgba(0, 0, 0, 0.42);
+  --select-border: rgba(255, 255, 255, 0);
+  --select-border-hover: rgba(255, 255, 255, 0);
+  --select-option-hover-bg: rgba(255, 255, 255, 0);
+  --select-option-checked-bg: rgba(255, 255, 255, 0);
+  --select-dropdown-radius: 8px;
+  --panel-select-dropdown-width: 160px;
+  --select-dropdown-bg: rgba(14, 14, 14, 0.95);
+  --select-dropdown-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23a1a1aa' d='M2.4 4.2h7.2L6 8.8 2.4 4.2z'/%3E%3C/svg%3E");
+
+  --hover-transition: 0.15s;
+  --thumbnail-transition: 0.25s;
+
+  /* Task log under the sidebar pages */
+  --task-log-panel-border: rgba(255, 255, 255, 0.1);
+
+  /* Autocaption: collapse / expand control (square hit target matches server button height) */
+  --autocaption-collapse-btn-hit: 22px;
+  --autocaption-dock-open-duration: 0.48s;
+  --autocaption-dock-open-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --autocaption-panel-expand-height: 400px;
+  --autocaption-panel-minimized-max-height: 128px;
+  --autocaption-panel-collapse-duration: 0.42s;
+  --autocaption-panel-collapse-ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --caption-reminder-bg: var(--accent-dim);
+  --caption-reminder-border: var(--accent);
+  --caption-reminder-text: var(--accent);
+  --caption-unsaved-glow: var(--accent-dim);
+  --caption-unsaved-color: #4ade80;
+  --caption-unsaved-color2: #00ff80;
+
+  /* Toolbar folder-slot picker (dropdown) */
+  --compare-btn-bg: rgba(255, 255, 255, 0.06);
+  --compare-btn-bg-hover: rgba(255, 255, 255, 0.1);
+  --compare-dropdown-bg: rgba(14, 14, 14, 0.97);
+  --compare-dropdown-border: rgba(255, 255, 255, 0.08);
+  --compare-dropdown-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --compare-dropdown-item-hover: rgba(255, 255, 255, 0.06);
+  --compare-dropdown-item-active: rgba(115, 99, 255, 0.15);
+}
+
+
+
+/* ── Focus outline (components use :focus-visible where needed) ── */
+
+:focus {
+  outline: none;
+}
+
+/* ── Page chrome: background, type, selection ── */
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg) url('/img/001.webp') center / cover no-repeat fixed;
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-size: 13px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* ── App root flex column ── */
+
+body {
+  display: flex;
+  flex-direction: column;
+  transition: opacity 0.15s ease;
+}
+
+body.ready {
+  opacity: 1 !important;
+}
+
+/* ── Scrollbars (WebKit) ── */
+
+::-webkit-scrollbar { width: var(--scrollbar-size); height: var(--scrollbar-size); }
+::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
+::-webkit-scrollbar-corner { background: var(--scrollbar-track); }
+
+/* ── Form controls: disable native autocomplete hint in supporting UAs ── */
+
+input, textarea { autocomplete: off; }

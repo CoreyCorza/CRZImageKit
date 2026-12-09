@@ -1,0 +1,54 @@
+/* ── Select-mode hint toast (bottom-right) ── */
+
+.toast {
+  position: fixed;
+  z-index: 900;
+  right: 22px;
+  bottom: 22px;
+  min-width: 220px;
+  max-width: min(90vw, 360px);
+  padding: 10px 14px;
+  text-align: left;
+  background: rgba(30, 30, 30, 0.90);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: none;
+  border-radius: 10px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transform: translate(150px, 0px);
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s ease,
+    visibility 0s linear 0.4s;
+}
+
+/* ── Toast visible state ── */
+
+.toast.toast--visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-40px, 0);
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s ease,
+    visibility 0s linear 0s;
+}
+
+/* ── Toast copy ── */
+
+.toast-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+
+.toast-sub {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-dim);
+}

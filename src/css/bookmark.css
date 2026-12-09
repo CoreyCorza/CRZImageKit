@@ -1,0 +1,136 @@
+/* ── Bookmark: inline icon on each cell ── */
+
+.thumb-bookmark-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.45);
+  color: rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+
+.thumb-cell:hover .thumb-bookmark-btn,
+.thumb-bookmark-btn.active {
+  opacity: 1;
+}
+
+.thumb-bookmark-btn:hover {
+  background: rgba(0, 0, 0, 0.65);
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.thumb-bookmark-btn.active {
+  color: var(--accent);
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.thumb-bookmark-btn.active svg {
+  fill: var(--accent);
+}
+
+/* ── Bookmark side panel page ── */
+
+.panel-bookmark-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.panel-bookmark-clear {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: var(--text-size-xsmall);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.panel-bookmark-clear:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.panel-bookmark-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.panel-bookmark-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border-radius: 4px;
+}
+
+.panel-bookmark-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.panel-bookmark-name {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: var(--text-size-small);
+  font-weight: 500;
+  text-align: left;
+  padding: 4px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 4px;
+}
+
+.panel-bookmark-name:hover {
+  color: var(--accent);
+}
+
+.panel-bookmark-remove {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  border-radius: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.panel-bookmark-row:hover .panel-bookmark-remove {
+  opacity: 1;
+}
+
+.panel-bookmark-remove:hover {
+  color: var(--danger);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.panel-bookmark-empty {
+  font-size: var(--text-size-xsmall);
+  color: var(--text-dim);
+  line-height: 1.45;
+  margin: 4px 0 0;
+}

@@ -1,0 +1,174 @@
+/* ── Image captions (per thumb, below the image) ── */
+
+.grid-container--caption-mode .thumb-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  height: auto;
+  overflow: visible;
+  background: transparent;
+  border-radius: 4px;
+}
+
+.thumb-cell__image-wrap {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #00000010;
+  width: 100%;
+}
+
+/* Canvas pulse-bar spinner: thumbPulseSpinner.js (.thumb-pulse-spinner.thumb-spinner) */
+
+.thumb-cell--loading .thumb-pulse-spinner.thumb-spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--thumb-pulse-w);
+  height: var(--thumb-pulse-h);
+  pointer-events: none;
+  z-index: 1;
+  display: block;
+}
+
+.thumb-cell--error .thumb-cell__image-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+
+.thumb-cell--error .thumb-cell__image-wrap::after {
+  content: '!';
+  color: var(--text-dim);
+  font-size: 18px;
+  opacity: 0.3;
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: none;
+  border-radius: 4px;
+  animation: none;
+}
+
+.thumb-caption-wrap {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  min-height: 0;
+  margin-top: 0;
+  padding: 0;
+  box-sizing: border-box;
+  /* Grey background lives on the wrap now; the textarea is transparent so the
+     highlight backdrop behind it can show through matched words. */
+  background: rgba(66, 66, 66, 0.719);
+  border-radius: 4px;
+  transition: background 0.15s ease;
+}
+
+.thumb-caption-wrap:focus-within {
+  background: rgba(77, 77, 77, 0.459);
+}
+
+.thumb-caption-wrap[hidden] {
+  display: none !important;
+}
+
+/* Highlight backdrop: mirrors the textarea metrics exactly so matches line up. */
+.thumb-caption-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  margin: 0;
+  /* right padding = textarea padding (6) + scrollbar gutter (8) so wrapping
+     matches whether or not the textarea is showing its scrollbar. */
+  padding: 5px 14px 5px 6px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  font: inherit;
+  font-size: var(--caption-textarea-font-size, var(--text-size-small));
+  line-height: 1.35;
+  font-weight: 500;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  overflow: hidden;
+  color: transparent;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.thumb-caption-hl {
+  background: rgba(115, 99, 255, 0.5);
+  color: transparent;
+  border-radius: 2px;
+}
+
+.thumb-caption-input {
+  display: block;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: var(--caption-textarea-height, 52px);
+  min-height: 0;
+  max-height: none;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 5px 6px;
+  font: inherit;
+  font-size: var(--caption-textarea-font-size, var(--text-size-small));
+  line-height: 1.35;
+  color: var(--text-dim);
+  font-weight: 500;
+  user-select: text;
+  -webkit-user-select: text;
+  /* Transparent so the highlight backdrop shows through; grey lives on the wrap. */
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  resize: none;
+  overflow-y: auto;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  /* Always reserve the scrollbar gutter so wrapping matches the backdrop. */
+  scrollbar-gutter: stable;
+}
+
+.thumb-caption-input::-webkit-scrollbar,
+.thumb-caption-input::-webkit-scrollbar-track,
+.thumb-caption-input::-webkit-scrollbar-thumb,
+.thumb-caption-input::-webkit-scrollbar-button,
+.thumb-caption-input::-webkit-scrollbar-corner {
+  cursor: default;
+}
+
+.thumb-caption-input::placeholder {
+  color: var(--text-dim);
+  opacity: 0.75;
+}
+
+.thumb-caption-input:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.thumb-caption-input:focus {
+  outline: none;
+  background: transparent;
+}
+
+.grid-container:has(.thumb-caption-input:focus) .thumb-caption-input:not(:focus) {
+  opacity: 0.6;
+}
+
+/* Resize slider: keep hiding img inside the image wrap */
+.grid-container.resizing .thumb-cell__image-wrap img {
+  display: none;
+}
+
+.grid-container.resizing .thumb-cell--loading .thumb-spinner {
+  display: none;
+}

@@ -1,0 +1,717 @@
+/* ── App content (grid + side panel gap) ── */
+
+.app-content {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+  padding: 0 8px 8px;
+  gap: 0;
+}
+
+.app-content.panel-open {
+  gap: 8px;
+}
+
+.grid-workspace {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* ── Side Panel ── */
+
+.side-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 0;
+  min-width: 0;
+  overflow: hidden;
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+.side-panel.open {
+  width: 240px;
+  min-width: 160px;
+  opacity: 1;
+}
+
+.side-panel-inner {
+  width: 100%;
+  flex: 1 1 0;
+  padding: 8px 0 8px 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-panel-bg);
+  border: none;
+  border-radius: 10px 10px 0 0;
+}
+
+/* ── Settings shell (horizontal tab bar + pages column) ── */
+
+.side-panel-inner .settings-shell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+/* ── Section tabs (Utilities · Check · Bookmarks) — icon only ── */
+
+.side-panel-inner .settings-nav {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--panel-tab-bar-gap);
+  padding: 0 4px 6px;
+  border-bottom: 1px solid var(--panel-tab-bar-separator);
+  overflow: visible;
+}
+
+.side-panel-inner .settings-nav-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: var(--panel-tab-btn-size);
+  min-width: var(--panel-tab-btn-size);
+  height: var(--panel-tab-btn-size);
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.side-panel-inner .settings-nav-btn:hover {
+  background: var(--panel-tab-btn-bg-hover);
+  color: var(--text);
+}
+
+.side-panel-inner .settings-nav-btn:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.side-panel-inner .settings-nav-btn.active {
+  background: var(--panel-tab-btn-bg-hover);
+  color: var(--text);
+}
+
+.side-panel-inner .settings-nav-btn-icon {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Scrollable settings pages (tab panels) ── */
+
+.side-panel-inner .settings-pages {
+  position: relative;
+  z-index: 0;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px 6px 0 6px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+}
+
+.side-panel-inner .settings-page {
+  display: none;
+}
+
+.side-panel-inner .settings-page.is-active {
+  display: block;
+}
+
+.side-panel-inner .settings-placeholder {
+  font-size: var(--text-size-medium);
+  color: var(--text-dim);
+  line-height: 1.45;
+  margin-top: 4px;
+}
+
+/* ── Panel resize handle (drag edge) ── */
+
+.side-panel-handle {
+  position: absolute;
+  top: 0;
+  right: -8px;
+  width: 18px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 10;
+}
+
+.side-panel-handle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 2px;
+  height: 40%;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0);
+  transition: background 0.15s;
+}
+
+.side-panel-handle:hover::after,
+.side-panel-handle.dragging::after {
+  background: rgba(255, 255, 255, 0.089);
+}
+
+/* ── Settings column (hint, forms, actions) ── */
+
+.side-panel-inner .settings-column {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Panel copy & row layout ── */
+
+.panel-hint {
+  font-size: var(--text-size-small);
+  color: var(--text-dim);
+  line-height: 1.45;
+  margin: 0 0 8px;
+}
+
+.panel-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 8px;
+}
+
+/* Side panel: label left, controls right; hints on a second row under the control */
+.side-panel-inner .panel-row {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 4px;
+  align-items: center;
+}
+
+.side-panel-inner .panel-row > .panel-field-label {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+}
+
+.side-panel-inner .panel-row > .panel-check {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+}
+
+.side-panel-inner .panel-row > .panel-input:not(.panel-input-num) {
+  flex: unset;
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  justify-self: stretch;
+}
+
+.side-panel-inner .panel-row > .panel-input.panel-input-num {
+  flex: unset;
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  justify-self: stretch;
+}
+
+.side-panel-inner .panel-row > .panel-select-wrap {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: stretch;
+  width: 100%;
+  max-width: none;
+  flex: unset;
+  margin-left: 0;
+}
+
+.side-panel-inner .panel-row > .convert-source-filter-options {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: stretch;
+  width: 100%;
+  margin-left: 0;
+}
+
+.side-panel-inner .panel-row .convert-source-filter-options .panel-select-wrap {
+  width: 100%;
+  max-width: none;
+  flex: unset;
+}
+
+.side-panel-inner .panel-row > .panel-field-hint {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: stretch;
+  width: 100%;
+  margin: 0;
+  padding-top: 0;
+  line-height: 1.35;
+  text-align: left;
+}
+
+/* Popover / panel slider row: align with form columns when used in side panel */
+.side-panel-inner .popover-slider-row {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 4px 0;
+}
+
+.side-panel-inner .popover-slider-row .popover-slider-label {
+  grid-column: 1;
+}
+
+.side-panel-inner .popover-slider-row .popover-slider {
+  grid-column: 2;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin-left: 0;
+}
+
+.side-panel-inner .popover-slider-row .popover-slider-value {
+  grid-column: 3;
+}
+
+/* ── Rows / blocks forced hidden ([hidden] vs flex) ── */
+
+.side-panel-inner .panel-row[hidden],
+.side-panel-inner .panel-nested[hidden] {
+  display: none !important;
+}
+
+/* ── Field labels & inline hints ── */
+
+.panel-field-label {
+  font-size: var(--text-size-small);
+  color: var(--text-dim);
+  min-width: 52px;
+}
+
+.panel-field-hint {
+  font-size: var(--text-size-xsmall);
+  color: var(--text-dim);
+  opacity: 0.9;
+}
+
+/* ── Text & number inputs ── */
+
+.panel-input {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-size-medium);
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: none;
+  background: var(--widget1);
+  color: var(--text);
+}
+
+.panel-input:focus-visible {
+  background: var(--widget2);
+}
+
+.panel-input:active {
+  background: var(--widget2);
+}
+
+.panel-input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.panel-input[type='number']::-webkit-outer-spin-button,
+.panel-input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* ── Custom format dropdown (trigger + popup; native <select> visually hidden) ── */
+
+.panel-select-wrap {
+  flex: 0 0 var(--panel-select-dropdown-width);
+  width: var(--panel-select-dropdown-width);
+  max-width: var(--panel-select-dropdown-width);
+  min-width: 0;
+  margin-left: auto;
+  position: relative;
+}
+
+.panel-select-native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.panel-select-trigger {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  max-width: 100%;
+  font-size: var(--text-size-medium);
+  font-family: inherit;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: none;
+  background-color: var(--widget1);
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 12px;
+  color: var(--text);
+  color-scheme: dark;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color var(--hover-transition) ease;
+}
+
+.panel-select-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-select-trigger:hover:not(:disabled) {
+  border-color: var(--select-border-hover);
+}
+
+.panel-select-trigger:focus {
+  outline: none;
+}
+
+.panel-select-trigger:focus-visible:not(:disabled),
+.panel-select-trigger:active:not(:disabled) {
+  outline: none;
+}
+
+.panel-select-trigger:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+/* ── Dropdown: floating menu & options ── */
+
+.panel-select-dropdown {
+  margin: 0;
+  padding: 4px;
+  box-sizing: border-box;
+  width: var(--panel-select-dropdown-width);
+  background: var(--widget1);
+  border: none;
+  border-radius: var(--select-dropdown-radius);
+  max-height: min(280px, 50vh);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.panel-select-dropdown:not([hidden]) {
+  display: block;
+}
+
+.panel-select-option {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 2px 0;
+  padding: 7px 10px;
+  border: none;
+  border-radius: calc(var(--select-dropdown-radius) - 2px);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-size-medium);
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--hover-transition) ease;
+}
+
+.panel-select-option:hover:not(:disabled) {
+  background-color: rgba(34, 34, 34, 0.993);
+}
+
+.panel-select-option[aria-selected='true'] {
+  background-color: var(--select-option-checked-bg);
+}
+
+.panel-select-option:focus {
+  outline: none;
+}
+
+.panel-select-option:focus-visible {
+  background-color: var(--select-option-hover-bg);
+  box-shadow: 0 0 0 2px var(--panel-widget-focus-ring);
+}
+
+.panel-select-option:active:not(:disabled) {
+  box-shadow: 0 0 0 2px var(--panel-widget-focus-ring);
+}
+
+.panel-select-option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ── Compact number fields (rename start/padding, check limits) ── */
+
+.panel-input-num {
+  flex: 0 0 72px;
+  max-width: 88px;
+}
+
+/* ── Convert: “Only convert [source format]” row ── */
+
+.convert-source-filter {
+  align-items: center;
+}
+
+.convert-source-filter-options {
+  flex: 0 0 auto;
+  min-width: 0;
+  margin-left: auto;
+  display: flex;
+}
+
+.side-panel-inner .convert-source-filter-options {
+  margin-left: 0;
+}
+
+/* ── Checkboxes & toggle switches ── */
+
+.panel-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-size-medium);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.panel-check--switch {
+  user-select: none;
+}
+
+.panel-switch-wrap {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.panel-switch-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.panel-switch {
+  display: block;
+  width: 28px;
+  height: 16px;
+  border-radius: 8px;
+  background: rgba(109, 109, 109, 0.1);
+  position: relative;
+  transition: background 0.15s ease;
+  pointer-events: none;
+}
+
+.panel-switch-input:checked + .panel-switch {
+  background: rgba(145, 145, 145, 0.5);
+}
+
+.panel-switch-input:focus-visible + .panel-switch {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.panel-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #52525b;
+  transition: transform 0.45s ease, background 0.55s ease;
+}
+
+.panel-switch-input:checked + .panel-switch .panel-switch-knob {
+  transform: translateX(12px);
+  background: var(--text);
+}
+
+.panel-check-title {
+  font-weight: 600;
+}
+
+/* ── Check page: Live vs Operation sections ── */
+
+.panel-check-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.panel-check-subheader {
+  margin: 0;
+  font-size: var(--text-size-xsmall);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  padding: 0 0 0 2px;
+}
+
+.panel-utility-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+.panel-utility-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.side-panel-inner .panel-utility-card .panel-check-subheader {
+  margin: 0 0 4px;
+  padding-left: 0;
+}
+
+.side-panel-inner .panel-utility-card .panel-hint {
+  margin: 0 0 10px;
+}
+
+/* Check tab: Live card + Operation card (button in second card) */
+.panel-check-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.panel-check-page-card {
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.side-panel-inner .panel-check-page-card--operation .panel-btn-primary {
+  margin-top: 10px;
+  margin-bottom: 0;
+}
+
+/* ── Check page cards (Extension, sequence, size, …) ── */
+
+.panel-check-card {
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+  border: none;
+}
+
+/* ── Check card: description + nested fields (below toggle row) ── */
+
+.panel-check-content {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.panel-check-content .panel-check-desc {
+  font-size: var(--text-size-xsmall);
+  color: var(--text-dim);
+  line-height: 1.4;
+  margin: 0;
+}
+
+.panel-check-content .panel-nested {
+  margin-top: 8px;
+  padding-top: 0;
+  border-top: none;
+}
+
+.panel-check-content .panel-nested > .panel-row:last-child {
+  margin-bottom: 0;
+}
+
+/* ── Primary actions (Convert all, Rename all, …) ── */
+
+.panel-btn-primary {
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  font-size: var(--text-size-medium);
+  font-weight: 600;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  background: #292929;
+  color: var(--text);
+}
+
+.panel-btn-primary:hover {
+  filter: brightness(1.06);
+}

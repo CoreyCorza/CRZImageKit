@@ -1,0 +1,119 @@
+/* ── Tool panel: right rail beside the grid (distinct from header .toolbar) ── */
+
+.toolpanel {
+  /* Pad + hit target derived from --toolpanel-rail-width (set in base.css) */
+  --tp-pad: clamp(2px, calc((var(--toolpanel-rail-width) - 32px) / 2), 8px);
+  --tp-hit: min(32px, calc(var(--toolpanel-rail-width) - 2 * var(--tp-pad)));
+  flex: 0 0 var(--toolpanel-rail-width);
+  width: var(--toolpanel-rail-width);
+  max-width: var(--toolpanel-rail-width);
+  box-sizing: border-box;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  padding: var(--tp-pad);
+  background: var(--bg-panel-bg);
+  border: none;
+  border-radius: 10px;
+  overflow: visible;
+}
+
+.toolpanel-sep {
+  flex: 0 0 auto;
+  width: min(20px, var(--tp-hit));
+  height: 1px;
+  margin: 5px 0;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 1px;
+  align-self: center;
+}
+
+.toolpanel-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+  width: var(--tp-hit);
+  min-width: var(--tp-hit);
+  height: var(--tp-hit);
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, opacity 0.15s;
+}
+
+
+
+.toolpanel-btn:hover:not(:disabled) {
+  background: rgb(37, 37, 37);
+  color: var(--text);
+}
+
+.toolpanel-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.toolpanel-btn.btn-caption[aria-pressed="true"] {
+  color: var(--accent);
+  background: rgb(37, 37, 37);
+}
+
+.toolpanel-btn.btn-caption[aria-pressed="true"]:hover {
+  background: rgb(37, 37, 37);
+}
+
+.toolpanel-btn:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.toolpanel-btn-icon {
+  flex: 0 0 var(--tp-hit);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tp-hit);
+  height: var(--tp-hit);
+}
+
+.toolpanel-btn-label {
+  display: none;
+}
+
+/* ── Mode controls and their always-visible actions ── */
+
+.tp-mode-group,
+.tp-caption-group,
+.tp-select-actions,
+.tp-caption-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.tp-mode-toggle.active {
+  color: var(--accent);
+}
+
+#btn-save-captions.captions-unsaved .toolpanel-btn-icon {
+  animation: save-glow-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes save-glow-pulse {
+
+  0%, 100% { color: var(--text-dim); }
+  50% { color: var(--caption-unsaved-color2); }
+}
+
+.toolpanel-btn svg {
+  display: block;
+}

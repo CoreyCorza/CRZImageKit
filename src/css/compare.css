@@ -1,0 +1,69 @@
+/* ── Toolbar: multi-folder slot picker (dropdown) — split viewer removed ── */
+
+.compare-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: var(--compare-btn-bg);
+  color: var(--text-dim);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background var(--hover-transition), color var(--hover-transition), border-color var(--hover-transition);
+  flex-shrink: 0;
+}
+
+.compare-btn:hover {
+  background: var(--compare-btn-bg-hover);
+  color: var(--text);
+}
+
+.compare-dropdown {
+  position: fixed;
+  background: var(--compare-dropdown-bg);
+  border: 1px solid var(--compare-dropdown-border);
+  border-radius: 8px;
+  box-shadow: var(--compare-dropdown-shadow);
+  padding: 4px;
+  z-index: 100;
+  min-width: 120px;
+  display: none;
+}
+
+.compare-dropdown.open {
+  display: block;
+}
+
+.compare-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 10px;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  color: var(--text);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--hover-transition);
+}
+
+.compare-dropdown-item:hover {
+  background: var(--compare-dropdown-item-hover);
+}
+
+.compare-dropdown-item.selected {
+  background: var(--compare-dropdown-item-active);
+}
+
+.compare-dropdown-item svg {
+  opacity: 0.5;
+  flex-shrink: 0;
+}

@@ -1,0 +1,46 @@
+/* ── App tooltip (replaces native `title` / WebKit tooltips) ──
+   Native `title` tooltips cannot be disabled via CSS; we migrate
+   `title` → `data-tooltip` in JS and render this layer instead. */
+
+#app-tooltip {
+  --app-tooltip-z: 10000;
+
+  position: fixed;
+  z-index: var(--app-tooltip-z);
+  left: 0;
+  top: 0;
+  min-width: 0;
+  width: max-content;
+  box-sizing: border-box;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  padding: 4px 6px;
+  font-size: var(--text-size-small);
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  color: var(--text);
+  text-align: left;
+  background: rgba(30, 30, 30, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: none;
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  white-space: pre-line;
+  word-break: break-word;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: none;
+}
+
+#app-tooltip.toolpanel-tooltip {
+  white-space: nowrap;
+  word-break: normal;
+}
+
+#app-tooltip.is-visible {
+  visibility: visible;
+  opacity: 1;
+}

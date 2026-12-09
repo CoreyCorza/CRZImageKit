@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Caption palette smoke test</title>
+<link rel="stylesheet" href="/src/css/base.css">
+<link rel="stylesheet" href="/src/css/captionPalette.css">
+<style>body{padding:40px;background:#181818;color:#cacaca;font:14px system-ui}textarea{display:block;width:500px;height:120px;margin:16px 0;padding:12px;background:#222;color:#ddd}output{display:block}</style>
+<h1>Caption palette smoke test</h1>
+<label>Gallery caption<textarea class="thumb-caption-input" data-caption-path="test/gallery.jpg">a  portrait</textarea></label>
+<label>Viewer caption<textarea id="image-viewer-caption" data-caption-path="test/viewer.jpg">a landscape</textarea></label>
+<output id="saved">No input events yet</output>
+<script type="module">
+  import { initCaptionPalette } from '/src/js/captionPalette.js';
+  initCaptionPalette();
+  document.addEventListener('input', (event) => {
+    if (event.target.matches('textarea')) document.querySelector('output').textContent = `Input event: ${event.target.value}`;
+  });
+  // Simulate the viewer's capture shortcuts: these must not receive palette keys.
+  document.addEventListener('keydown', (event) => {
+    if (event.target.closest('.caption-palette')) document.querySelector('output').textContent = 'ERROR: keyboard leaked to viewer';
+  }, true);
+</script>
+</html>

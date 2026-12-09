@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Dataset inspection test</title></head><body>
+<script type="module">
+// Browser-only smoke test; never reads or writes a real dataset.
+const html = await (await fetch('/index.html')).text();
+document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML.replace(/<script[\s\S]*?<\/script>/g, '');
+document.body.style.opacity = '1';
+await import('/src/style.css');
+const callbacks = [];
+let listener, scan = 0;
+const image = (filename, folder) => ({ filename, path: `${folder}/${filename}`, size_bytes: 100 });
+window.__TAURI_INTERNALS__ = {
+  transformCallback(fn) { callbacks.push(fn); return callbacks.length - 1; },
+  convertFileSrc() { return '/img/001.webp'; },
+  async invoke(command, args) {
+    if (command === 'plugin:event|listen') { listener = callbacks[args.handler]; return 1; }
+    if (command === 'scan_inspection_dataset') {
+      return { scan_id: ++scan, slots: args.folders.map((folder, i) => folder ? [image('001.png', folder), ...(i === 0 ? [image('002.jpg', folder)] : [])] : []), captions: { [`${args.folders.at(-1)}/001.png`]: 'Replace the background using Control 2. Preserve the subject, lighting and fine details.\nThis caption comes from the target folder.' }, caption_errors: {} };
+    }
+    if (command === 'start_thumbnails') {
+      for (const entry of args.entries) listener({ payload: { scan_id: args.scanId, source_path: entry.path, thumb_path: '/img/001.webp' } });
+      return;
+    }
+    throw new Error(`Unexpected command ${command}`);
+  },
+};
+const inspection = await import('/src/js/datasetInspection.js');
+await inspection.initDatasetInspection();
+const toolbar = document.getElementById('toolbar-open-slots');
+for (const count of [1, 2, 3]) {
+  const button = document.createElement('button');
+  button.textContent = `${count} folder test`;
+  button.onclick = async () => {
+    inspection.setDatasetInspectionMode(count);
+    if (count > 1) for (let slot = 0; slot < count; slot++) await inspection.loadDatasetSlot(slot, `folder${slot + 1}`);
+  };
+  toolbar.append(button);
+}
+toolbar.lastChild.click();
+</script></body></html>

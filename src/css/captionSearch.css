@@ -1,0 +1,128 @@
+/* ── Captions tab: find & replace across all captions ─────────────────────── */
+
+/* Fill the remaining side-panel height so the matches list uses all the space
+   (scoped to this page; other tabs keep their normal scroll behavior). */
+.side-panel-inner .settings-page.settings-page--fill.is-active {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.cfind-panel {
+  flex: 1;
+  min-height: 0;
+}
+
+.cfind-results-card {
+  flex: 1;
+  min-height: 0;
+}
+
+.cfind-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 2px 0 10px;
+}
+
+.cfind-status {
+  margin: 8px 0 0;
+  line-height: 1.4;
+}
+
+.cfind-status:empty {
+  display: none;
+}
+
+/* Results list */
+
+.cfind-results-card {
+  gap: 8px;
+}
+
+.cfind-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.cfind-result-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--widget1);
+}
+
+.cfind-result-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cfind-jump {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-size-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cfind-jump:hover {
+  text-decoration: underline;
+}
+
+.cfind-count {
+  flex-shrink: 0;
+  font-size: var(--text-size-xsmall);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.cfind-snippet {
+  font-size: var(--text-size-small);
+  line-height: 1.4;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.cfind-hl {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  border-radius: 2px;
+  padding: 0 2px;
+  box-shadow: 0 0 0 1px rgba(115, 99, 255, 0.5);
+}
+
+.cfind-row-replace {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border: none;
+  border-radius: 6px;
+  background: #292929;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-size-xsmall);
+  cursor: pointer;
+}
+
+.cfind-row-replace:hover {
+  filter: brightness(1.15);
+}

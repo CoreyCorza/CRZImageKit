@@ -1,0 +1,271 @@
+/* ── Header popover (thumb size, toggles, about) ── */
+
+.popover {
+  position: fixed;
+  z-index: 1000;
+  min-width: 180px;
+  max-width: 280px;
+  padding: 8px 10px;
+  background: rgba(30, 30, 30, 0.90);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 0px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.3s ease, transform 0.12s ease;
+}
+
+.popover.visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+#settings-popover,
+#shortcuts-popover {
+  transition: opacity 0.15s ease, transform 0.06s ease;
+}
+
+.shortcuts-popover {
+  width: min(270px, calc(100vw - var(--toolpanel-rail-width) - 24px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 12px;
+  color: var(--text);
+}
+
+.shortcuts-title {
+  font-size: var(--text-size-medium);
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.shortcuts-group {
+  margin: 10px 0 4px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-dim);
+  font-size: var(--text-size-small);
+  font-weight: 600;
+}
+
+.shortcuts-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 3px 0;
+  font-size: var(--text-size-small);
+}
+
+.shortcuts-row kbd {
+  flex: 0 0 auto;
+  padding: 2px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: inherit;
+  white-space: nowrap;
+}
+
+/* ── Section title + stat rows ── */
+
+.popover-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
+
+.popover-folder-row { display: flex; gap: 5px; }
+.popover-folder-button, .popover-folder-clear {
+  border: 0;
+  border-radius: 4px;
+  padding: 5px 7px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.popover-folder-button { flex: 1; text-align: left; }
+.popover-folder-button:hover, .popover-folder-clear:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+.popover-folder-clear:disabled { opacity: 0.35; cursor: default; }
+.popover-folder-path { margin-top: 5px; color: var(--text-dim); font-size: 11px; overflow-wrap: anywhere; max-height: 4.5em; overflow-y: auto; }
+
+/* ── Key / value rows ── */
+
+.popover-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 0;
+  font-size: 12px;
+}
+
+.popover-row-label {
+  color: var(--text-dim);
+}
+
+.popover-row-value {
+  color: var(--text);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.popover-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.06);
+  margin: 5px 0;
+}
+
+/* ── Per-extension file counts + bar ── */
+
+.popover-ext {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font-size: 12px;
+}
+
+.popover-ext-tag {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 1px 5px;
+  border-radius: 3px;
+  min-width: 32px;
+  text-align: center;
+}
+
+.popover-ext-count {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.popover-ext-bar {
+  flex: 1;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.popover-ext-bar-fill {
+  height: 100%;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 2px;
+  transition: width 0.2s ease;
+}
+
+/* ── Slider ── */
+
+.popover-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.popover-slider-label {
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.popover-slider-value {
+  font-size: 11px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  min-width: 28px;
+  text-align: right;
+}
+
+.popover-slider {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+.popover-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text);
+  border: none;
+  /* box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); */
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.popover-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+}
+
+.popover-slider::-webkit-slider-thumb:active {
+  transform: scale(1.1);
+}
+
+/* ── Toggle ── */
+
+.popover-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.popover-toggle-label {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.popover-toggle-row:hover .popover-toggle-label {
+  color: var(--text);
+}
+
+.popover-toggle {
+  width: 28px;
+  height: 16px;
+  border-radius: 8px;
+  background: rgba(109, 109, 109, 0.1);
+  position: relative;
+  transition: background 0.15s ease;
+  flex-shrink: 0;
+}
+
+.popover-toggle.on {
+  background: rgba(145, 145, 145, 0.5);
+}
+
+.popover-toggle-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #52525b;
+  transition: transform 0.45s ease, background 0.55s ease;
+}
+
+.popover-toggle.on .popover-toggle-knob {
+  transform: translateX(12px);
+  background: var(--text);
+}

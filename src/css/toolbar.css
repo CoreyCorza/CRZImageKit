@@ -1,0 +1,203 @@
+/* ── Bottom toolbar: centers within main row ── */
+
+.toolbar-wrap {
+  display: flex;
+  justify-content: center;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* ── Toolbar pill (Open · path · count) ── */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--toolbar-height);
+  padding: 0 6px 0px 4px;
+  background: var(--bg-panel-bg);
+  border: 1px solid var(--bg-panel-border);
+  border-radius: 10px;
+  pointer-events: auto;
+  max-width: 720px;
+  width: 100%;
+}
+
+/* ── Split button groups (e.g. Open + refresh) ── */
+
+.btn-group {
+  display: flex;
+  align-items: center;
+}
+
+/* ── Toolbar buttons ── */
+
+.toolbar-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  border: 1px solid rgba(128, 128, 128, 0);
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--hover-transition);
+}
+
+.btn-group-main {
+  border-top-right-radius: 7px;
+  border-bottom-right-radius: 7px;
+}
+
+.btn-group .btn-group-icon {
+  display: none;
+  padding: 0;
+  width: 26px;
+  justify-content: center;
+  border-left: none;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-top-right-radius: 7px;
+  border-bottom-right-radius: 7px;
+}
+
+.btn-group.has-refresh .btn-group-main {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right: none;
+}
+
+.btn-group.has-refresh .btn-group-icon {
+  display: flex;
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* ── Open folder slot(s): single or 2–3 side by side ── */
+
+.toolbar-open-slots {
+  display: flex;
+  align-items: stretch;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.btn-group.multi-open-slots > .toolbar-open-slots {
+  flex: 1 1 auto;
+}
+
+.toolbar-slot-open-btn.toolbar-slot-open-btn {
+  min-width: 0;
+}
+
+.toolbar-slot-open-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-group.multi-open-slots .toolbar-slot-open-btn--segment {
+  flex: 1 1 0;
+  border-radius: 0;
+  font-size: var(--text-size-xsmall);
+  padding: 0 8px;
+}
+
+.btn-group.multi-open-slots .toolbar-slot-open-btn--segment + .toolbar-slot-open-btn--segment {
+  border-inline-start: 1px solid var(--toolbar-slot-sep);
+}
+
+.btn-group.multi-open-slots .toolbar-slot-open-btn--first {
+  border-top-left-radius: 7px;
+  border-bottom-left-radius: 7px;
+}
+
+.btn-group.multi-open-slots.has-refresh .toolbar-slot-open-btn--last {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right: none;
+}
+
+.btn-group.multi-open-slots:not(.has-refresh) .toolbar-slot-open-btn--last {
+  border-top-right-radius: 7px;
+  border-bottom-right-radius: 7px;
+}
+
+.toolbar-btn svg {
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+
+.toolbar-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.toolbar-btn:active {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* ── Divider · current path · selection count badge ── */
+
+.toolbar-sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.toolbar-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+  font-size: 12px;
+  direction: rtl;
+  text-align: left;
+  cursor: text;
+}
+
+/* While editing: normal left-to-right typing, scroll instead of ellipsis. */
+.toolbar-path:focus {
+  direction: ltr;
+  overflow-x: auto;
+  text-overflow: clip;
+  color: var(--text);
+  outline: 1px solid var(--accent, #6366f1);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.toolbar-count {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0);
+  padding: 2px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  display: none;
+  letter-spacing: 0.02em;
+}
+
+.toolbar-count.visible {
+  display: block;
+}
+
+.toolbar-btn:disabled { opacity: 0.45; cursor: default; }
+
+.toolbar-btn--icon {
+  width: 26px;
+  padding: 0;
+  justify-content: center;
+  flex-shrink: 0;
+}

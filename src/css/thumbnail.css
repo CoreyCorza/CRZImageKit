@@ -1,0 +1,180 @@
+/* ── Thumbnail cell shell ── */
+
+.thumb-cell {
+  position: relative;
+  width: var(--cell-size);
+  height: var(--cell-size);
+  border-radius: 3px;
+  overflow: hidden;
+  background: #2424244f;
+  border: 1px solid #20202000;
+}
+
+/* Tint sits above the <img> (background behind it is invisible). */
+.thumb-cell--check-alert .thumb-cell__image-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--check-grid-alert-bg);
+  pointer-events: none;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.thumb-check-hint {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  right: 3px;
+  z-index: 4;
+  max-height: 3.4em;
+  padding: 3px 5px;
+  font-size: 9px;
+  line-height: 1.2;
+  border-radius: 2px;
+  background: var(--danger-dim);
+  color: #ffc9c9;
+  pointer-events: none;
+  text-align: left;
+  overflow: hidden;
+  word-wrap: break-word;
+}
+
+/* ── Loading placeholder + spinner ── */
+
+.thumb-cell--loading {
+  background: #00000010;
+}
+
+/* Image + canvas pulse spinner + error: `caption.css` (`.thumb-cell__image-wrap`). */
+
+/* ── Image fade-in · full-thumb contain mode ── */
+
+.thumb-cell__image-wrap img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #2424244f;
+  opacity: 0;
+  transition: opacity var(--thumbnail-transition) ease;
+}
+
+.grid-container.full-thumbs .thumb-cell__image-wrap img {
+  object-fit: contain;
+}
+
+.thumb-cell__image-wrap img.loaded {
+  opacity: 1;
+}
+
+/* pulse spinner / error / resize-hide: caption.css */
+
+/* ── Filename + dimensions overlay ── */
+
+.thumb-info {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 5px;
+  background: rgba(20, 20, 20, 0.55);
+  /* backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px); */
+  font-size: 10px;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.8);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.thumb-info-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.thumb-info-dims {
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* ── Multi-select: dim unselected, ring on selection ── */
+
+.grid-container.select-mode .thumb-cell {
+  cursor: pointer;
+  transition: opacity 0.4s ease;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.grid-container.select-mode .thumb-cell:not(.thumb-cell--selected) {
+  opacity: 0.15;
+}
+
+.grid-container.select-mode .thumb-cell--selected {
+  opacity: 1;
+  border: 1px dashed #57575785;
+  background: rgba(61, 61, 61, 0.329);
+}
+
+/* ── Verify flagged badge ── */
+
+.thumb-cell--verify-flagged .thumb-cell__image-wrap {
+  outline: 2px solid var(--verify-flag-color, #ff6b6b);
+  outline-offset: -2px;
+}
+
+.thumb-verify-badge {
+  position: absolute;
+  bottom: 22px;
+  left: 2px;
+  right: 2px;
+  max-height: 50%;
+  padding: 3px 5px;
+  background: rgba(180, 30, 30, 0.88);
+  color: #fff;
+  font-size: 10px;
+  line-height: 1.3;
+  border-radius: 2px;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  z-index: 2;
+}
+
+.thumb-verify-badge-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: 1;
+}
+
+.thumb-verify-dismiss {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  border-radius: 2px;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.thumb-verify-dismiss:hover {
+  background: rgba(255, 255, 255, 0.4);
+}
