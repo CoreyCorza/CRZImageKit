@@ -184,13 +184,7 @@ function syncTripletDimsUI() {
     if (!c2Dims) {
       setDimsReadout(c2DimsEl, 'Control 2 missing', 'mismatch');
     } else {
-      const refDims = targetDims || c1Dims;
-      if (refDims) {
-        const match = dimsEqual(c2Dims, refDims);
-        setDimsReadout(c2DimsEl, `${c2Dims.width} \u00d7 ${c2Dims.height}`, match ? 'match' : 'mismatch');
-      } else {
-        setDimsReadout(c2DimsEl, `${c2Dims.width} \u00d7 ${c2Dims.height}`, 'mismatch');
-      }
+      setDimsReadout(c2DimsEl, `${c2Dims.width} \u00d7 ${c2Dims.height}`, 'neutral');
     }
   }
 }

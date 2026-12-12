@@ -237,19 +237,18 @@ function updateTripletInfoBar(cell, entry) {
     return p ? thumbDimsByPath.get(p) : null;
   });
 
-  if (slotDims.every(Boolean)) {
+  if (slotDims[0] && slotDims[2]) {
     const [d1, d2, d3] = slotDims;
-    const same =
-      d1.width === d2.width && d1.height === d2.height
-      && d1.width === d3.width && d1.height === d3.height;
+    const same = d1.width === d3.width && d1.height === d3.height;
     if (same) {
       dimsEl.className = 'thumb-info-dims';
-      dimsEl.textContent = `${d1.width}\u00d7${d1.height}`;
+      dimsEl.textContent = `${d3.width}\u00d7${d3.height}`;
     } else {
       dimsEl.className = 'thumb-info-dims thumb-info-dims--mismatch';
       dimsEl.textContent = `${d3.width}\u00d7${d3.height} · Diff`;
     }
-    dimsEl.title = `C1: ${d1.width}\u00d7${d1.height}  |  C2: ${d2.width}\u00d7${d2.height}  |  Target: ${d3.width}\u00d7${d3.height}`;
+    const c2Label = d2 ? `${d2.width}\u00d7${d2.height}` : '—';
+    dimsEl.title = `C1: ${d1.width}\u00d7${d1.height}  |  C2: ${c2Label}  |  Target: ${d3.width}\u00d7${d3.height}`;
   } else {
     dimsEl.className = 'thumb-info-dims';
     dimsEl.textContent = '';
