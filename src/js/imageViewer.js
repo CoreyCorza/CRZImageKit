@@ -1,10 +1,15 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import {
   entries, interactionMode, gridContainer, CELL_GAP, currentScanId, highResThumbs,
-  thumbDimsByPath,
-  getCaptionForPath, setCaptionForPath,
+  thumbDimsByPath, isEditDatasetActive, editDatasetSyncCaptions,
+  getCaptionForPath,
 } from './state.js';
-import { columns, cellBlockHeight, visibleCells, syncVisibleCaptionInputsFromState } from './grid.js';
+import {
+  columns, cellBlockHeight, visibleCells,
+  syncVisibleCaptionInputsFromState,
+  mirrorVisibleTripletCaptions,
+  commitCaptionEdit,
+} from './grid.js';
 import { EDIT_DATASET_SLOT_SHORT } from './editDatasetMatching.js';
 import { runDeleteForPaths, runDeleteForTriplets } from './contextMenu.js';
 
@@ -47,6 +52,7 @@ let captionInput = null;
 let captionStatusEl = null;
 let captionEditPath = null; // path currently bound to the textarea
 let captionDebounce = null;
+let captionDirty = false;
 
 function setCaptionStatus(text) {
   if (captionStatusEl) captionStatusEl.textContent = text;
@@ -58,19 +64,21 @@ function flushCaption() {
     clearTimeout(captionDebounce);
     captionDebounce = null;
   }
-  if (captionEditPath == null || !captionInput) return;
+  if (captionEditPath == null || !captionInput || !captionDirty) return;
+  captionDirty = false;
   const path = captionEditPath;
   const value = captionInput.value;
-  if (getCaptionForPath(path) === value) return;
-  setCaptionForPath(path, value);
-  invoke('save_caption_sidecars', { captions: { [path]: value } }).catch(() => {});
+  const syncingAll = isEditDatasetActive() && editDatasetSyncCaptions;
+  if (!syncingAll && getCaptionForPath(path) === value) return;
+  const result = commitCaptionEdit(path, value);
   syncVisibleCaptionInputsFromState();
-  setCaptionStatus('Saved');
+  setCaptionStatus(result.synced ? `Synced (${result.count})` : 'Saved');
 }
 
 /** Load the current image's caption into the box (after flushing the previous). */
 function loadCaptionForCurrent() {
   if (!captionInput) return;
+  captionDirty = false;
   const entry = entries[currentIndex];
   if (entry?.isTriplet) {
     const targetPath = entry.slots?.target?.path ?? null;
@@ -901,6 +909,10 @@ export function initImageViewer() {
   if (captionInput) {
     captionInput.setAttribute('aria-keyshortcuts', 'Control+Space');
     captionInput.addEventListener('input', () => {
+      captionDirty = true;
+      if (isEditDatasetActive() && editDatasetSyncCaptions) {
+        mirrorVisibleTripletCaptions(captionInput.value, captionInput);
+      }
       setCaptionStatus('Editing…');
       if (captionDebounce) clearTimeout(captionDebounce);
       captionDebounce = setTimeout(() => {

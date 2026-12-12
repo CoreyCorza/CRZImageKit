@@ -3,11 +3,13 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import {
   currentFolder,
   editDatasetEnabled,
+  editDatasetSyncCaptions,
   editDatasetFolders,
   editDatasetSuffixes,
   areEditDatasetFoldersReady,
   isEditDatasetActive,
   setEditDatasetEnabled,
+  setEditDatasetSyncCaptions,
   setEditDatasetFolder,
   setEditDatasetSuffix,
   clearEditDatasetFolders,
@@ -39,6 +41,8 @@ export function initEditDataset() {
   const hintEl = document.getElementById('edit-dataset-panel-hint');
   const summaryEl = document.getElementById('edit-dataset-panel-summary');
   const clearAllBtn = document.getElementById('btn-edit-dataset-clear-all');
+  const syncCaptionsRow = document.getElementById('edit-dataset-sync-captions-row');
+  const syncCaptionsToggle = document.getElementById('edit-dataset-sync-captions-toggle');
 
   if (!group || !toggleBtn || !menuBtn || !panel) return;
 
@@ -134,6 +138,13 @@ export function initEditDataset() {
 
     if (clearAllBtn) {
       clearAllBtn.disabled = count === 0;
+    }
+
+    if (syncCaptionsRow) {
+      syncCaptionsRow.setAttribute('aria-checked', editDatasetSyncCaptions ? 'true' : 'false');
+    }
+    if (syncCaptionsToggle) {
+      syncCaptionsToggle.classList.toggle('on', editDatasetSyncCaptions);
     }
 
     if (summaryEl) {
@@ -296,6 +307,20 @@ export function initEditDataset() {
     clearEditDatasetFolders();
     await applyModeChange();
   });
+
+  if (syncCaptionsRow) {
+    const toggleSync = () => {
+      setEditDatasetSyncCaptions(!editDatasetSyncCaptions);
+      syncUI();
+    };
+    syncCaptionsRow.addEventListener('click', toggleSync);
+    syncCaptionsRow.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        toggleSync();
+      }
+    });
+  }
 
   function setDragHighlight(slotName, highlightPanel = false) {
     panel.classList.toggle('drag-over-panel', highlightPanel);

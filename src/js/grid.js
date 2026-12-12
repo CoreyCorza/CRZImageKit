@@ -4,7 +4,7 @@ import {
   thumbPathsByPath, thumbDimsByPath, tripletSlotIndexByPath,
   editDatasetLoadedPaths,
   setEditDatasetTotalImages, setEditDatasetIncompleteCount,
-  isEditDatasetActive,
+  isEditDatasetActive, editDatasetSyncCaptions,
   CELL_GAP, CELL_SIZE, CELL_SIZE_MIN, CELL_SIZE_MAX,
   BUFFER_ROWS,
   gridContainer, gridSpacer, gridViewport,
@@ -13,6 +13,7 @@ import {
   captionTextHeight,
   getCaptionForPath,
   setCaptionForPath,
+  setCaptionsForPathsBatch,
   isBookmarked,
   toggleBookmark,
   verifyFlaggedPaths,
@@ -28,7 +29,9 @@ import { computeAllLiveCheckReasonsMap } from './checkGridOverlay.js';
 import { buildCaptionHighlightRegex, onCaptionHighlightChange } from './captionHighlight.js';
 
 const CAPTION_GAP = 4;
+const CAPTION_SYNC_CHUNK = 500;
 const pendingCaptionWrites = new Map();
+let pendingSyncedCaptionWrite = Promise.resolve();
 
 function queueCaptionWrite(path, text) {
   const previous = pendingCaptionWrites.get(path) || Promise.resolve();
@@ -45,8 +48,65 @@ function queueCaptionWrite(path, text) {
   );
 }
 
+function queueSyncedCaptionWrite(paths, text) {
+  const snapshot = [...paths];
+  const write = pendingSyncedCaptionWrite.catch(() => {}).then(async () => {
+    for (let i = 0; i < snapshot.length; i += CAPTION_SYNC_CHUNK) {
+      const batch = {};
+      for (const p of snapshot.slice(i, i + CAPTION_SYNC_CHUNK)) {
+        batch[p] = text;
+      }
+      await invoke('save_caption_sidecars', { captions: batch });
+    }
+  });
+  pendingSyncedCaptionWrite = write;
+  write.catch((error) => {
+    console.error('save_caption_sidecars (sync all)', error);
+  });
+}
+
+export function mirrorVisibleTripletCaptions(text, sourceEl = null) {
+  if (!isEditDatasetActive() || !editDatasetSyncCaptions) return;
+  for (const cell of visibleCells.values()) {
+    const ta = cell.querySelector('.thumb-caption-input');
+    if (!ta || ta === sourceEl || ta.disabled) continue;
+    if (ta.value !== text) {
+      ta.value = text;
+      const bd = cell.querySelector('.thumb-caption-backdrop');
+      if (bd) renderCaptionHighlight(ta, bd);
+    }
+  }
+}
+
+export function commitCaptionEdit(path, text) {
+  if (isEditDatasetActive() && editDatasetSyncCaptions) {
+    const targetPaths = [];
+    const seen = new Set();
+    for (const entry of entries) {
+      const tp = entry?.isTriplet ? entry.slots?.target?.path : entry?.path;
+      if (tp && !seen.has(tp)) {
+        seen.add(tp);
+        targetPaths.push(tp);
+      }
+    }
+    if (path && !seen.has(path)) {
+      targetPaths.push(path);
+    }
+    if (targetPaths.length === 0) return { synced: false, count: 0 };
+    setCaptionsForPathsBatch(targetPaths, text);
+    queueSyncedCaptionWrite(targetPaths, text);
+    syncVisibleCaptionInputsFromState();
+    return { synced: true, count: targetPaths.length };
+  }
+  if (!path) return { synced: false, count: 0 };
+  setCaptionForPath(path, text);
+  queueCaptionWrite(path, text);
+  return { synced: false, count: 1 };
+}
+
 export async function waitForCaptionWrite(path) {
   await pendingCaptionWrites.get(path);
+  await pendingSyncedCaptionWrite.catch(() => {});
 }
 
 const TRIPLET_SLOT_GAP = 2;
@@ -357,22 +417,30 @@ function createCell(index) {
   const backdrop = document.createElement('div');
   backdrop.className = 'thumb-caption-backdrop';
   backdrop.setAttribute('aria-hidden', 'true');
+  const captionPath = isTriplet ? (entry.slots?.target?.path || '') : filePath;
   const ta = document.createElement('textarea');
   ta.className = 'thumb-caption-input';
-  ta.dataset.captionPath = filePath;
+  ta.dataset.captionPath = captionPath;
   ta.setAttribute('aria-keyshortcuts', 'Control+Space');
   ta.setAttribute('rows', '2');
-  ta.setAttribute('placeholder', 'Caption…');
+  ta.setAttribute('placeholder', isTriplet && !captionPath ? 'Target image missing' : 'Caption…');
   ta.setAttribute('spellcheck', 'true');
-  ta.value = getCaptionForPath(filePath);
+  ta.disabled = Boolean(isTriplet && !captionPath);
+  ta.value = captionPath ? getCaptionForPath(captionPath) : '';
   let debounceT = null;
+  let dirty = false;
   ta.addEventListener('input', () => {
+    if (!captionPath) return;
+    dirty = true;
     renderCaptionHighlight(ta, backdrop);
+    if (isEditDatasetActive() && editDatasetSyncCaptions) {
+      mirrorVisibleTripletCaptions(ta.value, ta);
+    }
     if (debounceT) clearTimeout(debounceT);
     debounceT = setTimeout(() => {
       debounceT = null;
-      setCaptionForPath(filePath, ta.value);
-      queueCaptionWrite(filePath, ta.value);
+      dirty = false;
+      commitCaptionEdit(captionPath, ta.value);
     }, 400);
   });
   // Keep the highlight backdrop scrolled in lockstep with the textarea.
@@ -381,12 +449,14 @@ function createCell(index) {
     backdrop.scrollLeft = ta.scrollLeft;
   });
   ta.addEventListener('blur', () => {
+    if (!captionPath) return;
     if (debounceT) {
       clearTimeout(debounceT);
       debounceT = null;
     }
-    setCaptionForPath(filePath, ta.value);
-    queueCaptionWrite(filePath, ta.value);
+    if (!dirty) return;
+    dirty = false;
+    commitCaptionEdit(captionPath, ta.value);
   });
   ta.addEventListener(
     'wheel',
@@ -713,7 +783,8 @@ export function syncVisibleCaptionInputsFromState() {
     if (Number.isNaN(idx)) continue;
     const e = entries[idx];
     if (!e) continue;
-    const next = getCaptionForPath(e.path);
+    const capPath = e.isTriplet ? (e.slots?.target?.path || '') : e.path;
+    const next = capPath ? getCaptionForPath(capPath) : '';
     if (ta.value !== next) {
       ta.value = next;
       const bd = cell.querySelector('.thumb-caption-backdrop');

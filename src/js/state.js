@@ -79,6 +79,7 @@ export let captionFontSize = clampCaptionFontSize(Number(saved.captionFontSize))
 export let pinnedPreviewPalette = saved.pinnedPreviewPalette ?? false;
 export let moveToRoot = typeof saved.moveToRoot === 'string' ? saved.moveToRoot : '';
 export let editDatasetEnabled = saved.editDatasetEnabled ?? false;
+export let editDatasetSyncCaptions = saved.editDatasetSyncCaptions ?? false;
 export const editDatasetFolders = {
   control1: typeof saved.editDatasetFolders?.control1 === 'string' ? saved.editDatasetFolders.control1 : '',
   control2: typeof saved.editDatasetFolders?.control2 === 'string' ? saved.editDatasetFolders.control2 : '',
@@ -104,6 +105,11 @@ export function isEditDatasetActive() {
 
 export function setEditDatasetEnabled(v) {
   editDatasetEnabled = !!v;
+  saveSettings();
+}
+
+export function setEditDatasetSyncCaptions(v) {
+  editDatasetSyncCaptions = !!v;
   saveSettings();
 }
 
@@ -199,6 +205,7 @@ export function saveSettings() {
     pinnedPreviewPalette,
     moveToRoot,
     editDatasetEnabled,
+    editDatasetSyncCaptions,
     editDatasetFolders: { ...editDatasetFolders },
     editDatasetSuffixes: { ...editDatasetSuffixes },
   }));
@@ -396,6 +403,27 @@ export function setCaptionForPath(filePath, text) {
     }
   } else {
     captionsByFolder[f][filePath] = text;
+  }
+  persistCaptions();
+  emitCaptionChanged();
+}
+
+export function setCaptionsForPathsBatch(filePaths, text) {
+  const f = currentFolder;
+  if (!f || !filePaths || filePaths.length === 0) return;
+  if (!text) {
+    const bag = captionsByFolder[f];
+    if (!bag) return;
+    for (const p of filePaths) {
+      if (p) delete bag[p];
+    }
+    if (Object.keys(bag).length === 0) delete captionsByFolder[f];
+  } else {
+    captionsByFolder[f] ??= {};
+    const bag = captionsByFolder[f];
+    for (const p of filePaths) {
+      if (p) bag[p] = text;
+    }
   }
   persistCaptions();
   emitCaptionChanged();
