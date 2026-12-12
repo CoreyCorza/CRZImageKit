@@ -873,6 +873,14 @@ export function initImageViewer() {
     });
   }
 
+  if (abBadgeEl) {
+    abBadgeEl.addEventListener('click', (e) => {
+      if (isTripletEntry()) {
+        e.stopPropagation();
+      }
+    });
+  }
+
   if (captionInput) {
     captionInput.setAttribute('aria-keyshortcuts', 'Control+Space');
     captionInput.addEventListener('input', () => {

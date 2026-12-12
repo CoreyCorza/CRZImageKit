@@ -230,7 +230,7 @@
 
 .image-viewer--triplet .image-viewer__ab-stage .image-viewer__img {
   max-width: min(46vw, calc((100vw - 360px) / 2));
-  max-height: calc(100vh - 160px);
+  max-height: calc(100vh - 188px);
   cursor: pointer;
 }
 
@@ -255,7 +255,7 @@
   opacity: 0;
   pointer-events: none;
   max-width: min(46vw, calc((100vw - 360px) / 2));
-  max-height: calc(100vh - 160px);
+  max-height: calc(100vh - 188px);
 }
 
 /* Instant 0ms A/B swap while left mouse button (or Space) is held */
@@ -288,7 +288,7 @@
 
 .image-viewer--triplet .image-viewer__c2-img {
   max-width: min(44vw, calc((100vw - 360px) / 2));
-  max-height: calc(100vh - 160px);
+  max-height: calc(100vh - 188px);
 }
 
 .image-viewer__dims {
@@ -322,24 +322,19 @@
 }
 
 .image-viewer__stage-badge {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 4;
+  align-self: flex-start;
+  margin-bottom: 8px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 4px 9px;
   border-radius: 6px;
-  background: rgba(14, 14, 16, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: rgba(255, 255, 255, 0.92);
+  background: rgba(24, 24, 28, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.9);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.2;
-  pointer-events: none;
   user-select: none;
 }
 
@@ -434,7 +429,7 @@
   .image-viewer--triplet .image-viewer__ab-stage .image-viewer__img,
   .image-viewer--triplet .image-viewer__c2-img {
     max-width: min(42vw, calc((100vw - 290px) / 2));
-    max-height: calc(100vh - 160px);
+    max-height: calc(100vh - 188px);
   }
 }
 
