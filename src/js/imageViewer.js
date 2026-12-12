@@ -168,7 +168,44 @@ function isShowingControl1() {
   return abSwapped ? !revealing : revealing;
 }
 
+function ensureAbSwapButton() {
+  if (abSwapBtn && abSwapBtn.isConnected) return;
+  abSwapBtn = document.getElementById('image-viewer-ab-swap');
+  if (!abSwapBtn && root) {
+    abSwapBtn = document.createElement('button');
+    abSwapBtn.type = 'button';
+    abSwapBtn.id = 'image-viewer-ab-swap';
+    abSwapBtn.className = 'viewer-ab-swap';
+    abSwapBtn.setAttribute('aria-pressed', 'false');
+    abSwapBtn.hidden = true;
+    abSwapBtn.innerHTML = `
+      <span id="image-viewer-ab-swap-primary">Target</span>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>
+      </svg>
+      <span id="image-viewer-ab-swap-secondary">Control 1</span>
+    `;
+    root.appendChild(abSwapBtn);
+  }
+  abSwapPrimaryEl = document.getElementById('image-viewer-ab-swap-primary');
+  abSwapSecondaryEl = document.getElementById('image-viewer-ab-swap-secondary');
+  if (abSwapBtn && !abSwapBtn.dataset.bound) {
+    abSwapBtn.dataset.bound = '1';
+    abSwapBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      abSwapped = !abSwapped;
+      try {
+        localStorage.setItem(AB_SWAP_KEY, abSwapped ? '1' : '0');
+      } catch { /* ignore storage errors */ }
+      syncTripletRevealUI();
+      root.focus({ preventScroll: true });
+    });
+  }
+}
+
 function syncAbSwapButton() {
+  ensureAbSwapButton();
   if (!abSwapBtn) return;
   const triplet = isOpen() && isTripletEntry();
   abSwapBtn.hidden = !triplet;
@@ -768,9 +805,7 @@ export function initImageViewer() {
   abBadgeEl = document.getElementById('image-viewer-ab-badge');
   abBadgeTextEl = document.getElementById('image-viewer-ab-badge-text');
   abDimsEl = document.getElementById('image-viewer-ab-dims');
-  abSwapBtn = document.getElementById('image-viewer-ab-swap');
-  abSwapPrimaryEl = document.getElementById('image-viewer-ab-swap-primary');
-  abSwapSecondaryEl = document.getElementById('image-viewer-ab-swap-secondary');
+  ensureAbSwapButton();
   c2Pane = document.getElementById('image-viewer-c2-pane');
   c2Stage = document.getElementById('image-viewer-c2-stage');
   c2Img = document.getElementById('image-viewer-c2-img');
@@ -835,19 +870,6 @@ export function initImageViewer() {
       if (isTripletEntry()) {
         e.stopPropagation();
       }
-    });
-  }
-
-  if (abSwapBtn) {
-    abSwapBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      abSwapped = !abSwapped;
-      try {
-        localStorage.setItem(AB_SWAP_KEY, abSwapped ? '1' : '0');
-      } catch { /* ignore storage errors */ }
-      syncTripletRevealUI();
-      root.focus({ preventScroll: true });
     });
   }
 

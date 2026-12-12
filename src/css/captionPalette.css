@@ -75,6 +75,15 @@
 .image-viewer.palette-pinned .image-viewer__img {
   max-width: calc(100vw - 720px - var(--preview-palette-width));
 }
-.image-viewer.palette-pinned .viewer-counter {
+.image-viewer.palette-pinned .viewer-counter,
+.image-viewer.palette-pinned .viewer-ab-swap {
   left: calc((100vw - var(--preview-palette-width)) / 2);
+}
+.image-viewer--triplet.palette-pinned .image-viewer__frame {
+  max-width: calc(100vw - var(--preview-palette-width) - 40px);
+}
+.image-viewer--triplet.palette-pinned .image-viewer__ab-stage .image-viewer__img,
+.image-viewer--triplet.palette-pinned .image-viewer__c1-img--standalone,
+.image-viewer--triplet.palette-pinned .image-viewer__c2-img {
+  max-width: calc((100vw - var(--preview-palette-width) - 340px) / 2);
 }
