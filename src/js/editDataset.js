@@ -50,6 +50,7 @@ export function initEditDataset() {
   let pickingFolder = false;
   let lastError = null;
   let lastStats = null;
+  let draggedPathCount = 0;
 
   function positionPanel() {
     if (panel.hidden) return;
@@ -322,10 +323,13 @@ export function initEditDataset() {
     });
   }
 
-  function setDragHighlight(slotName, highlightPanel = false) {
-    panel.classList.toggle('drag-over-panel', highlightPanel);
+  function setDragHighlight(slotName, { highlightPanel = false, highlightAllSlots = false } = {}) {
+    panel.classList.toggle('drag-over-panel', highlightPanel || highlightAllSlots);
     for (const row of panel.querySelectorAll('.edit-dataset-slot-row')) {
-      row.classList.toggle('drag-over', Boolean(slotName && row.dataset.slot === slotName));
+      row.classList.toggle(
+        'drag-over',
+        highlightAllSlots || Boolean(slotName && row.dataset.slot === slotName),
+      );
     }
   }
 
@@ -347,8 +351,18 @@ export function initEditDataset() {
     return { slot: null, inPanel };
   }
 
+  const folderSortCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+  function folderNameOf(p) {
+    return String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || '';
+  }
+
   function assignMultipleDroppedFolders(paths) {
-    const remaining = [...paths];
+    // Sort naturally so Windows Explorer's "grabbed item first" HDROP order
+    // never scrambles sequential folders like 01 / 02 / 03.
+    const remaining = [...paths].sort((a, b) =>
+      folderSortCollator.compare(folderNameOf(a), folderNameOf(b)),
+    );
     const assigned = { control1: null, control2: null, target: null };
     const matchers = [
       ['control1', /(^|[\s_-])(control[\s_-]?1|ctrl[\s_-]?1|c1|source|input)([\s_-]|$)/i],
@@ -356,10 +370,7 @@ export function initEditDataset() {
       ['target', /(^|[\s_-])(target|tgt|output|edited|result)([\s_-]|$)/i],
     ];
     for (const [slot, re] of matchers) {
-      const idx = remaining.findIndex((p) => {
-        const base = p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || '';
-        return re.test(base);
-      });
+      const idx = remaining.findIndex((p) => re.test(folderNameOf(p)));
       if (idx >= 0) {
         assigned[slot] = remaining.splice(idx, 1)[0];
       }
@@ -384,24 +395,34 @@ export function initEditDataset() {
       if (!payload) return;
 
       if (payload.type === 'leave') {
-        setDragHighlight(null, false);
+        draggedPathCount = 0;
+        setDragHighlight(null);
         return;
       }
 
+      if (payload.type === 'enter') {
+        draggedPathCount = Array.isArray(payload.paths) ? payload.paths.length : 0;
+      }
+
       if (panel.hidden) {
-        setDragHighlight(null, false);
+        setDragHighlight(null);
         return;
       }
 
       if (payload.type === 'enter' || payload.type === 'over') {
         const { slot, inPanel } = hitTestPanelPosition(payload.position);
-        setDragHighlight(slot, !slot && inPanel);
+        if (inPanel && draggedPathCount >= 3) {
+          setDragHighlight(null, { highlightAllSlots: true });
+        } else {
+          setDragHighlight(slot, { highlightPanel: !slot && inPanel });
+        }
         return;
       }
 
       if (payload.type === 'drop') {
         const { slot, inPanel } = hitTestPanelPosition(payload.position);
-        setDragHighlight(null, false);
+        draggedPathCount = 0;
+        setDragHighlight(null);
         const paths = Array.isArray(payload.paths)
           ? payload.paths.map(cleanPastedPath).filter(Boolean)
           : [];
@@ -410,10 +431,23 @@ export function initEditDataset() {
         lastError = null;
         if (paths.length >= 3) {
           assignMultipleDroppedFolders(paths.slice(0, 3));
+        } else if (paths.length === 2) {
+          const ordered = [...paths].sort((a, b) =>
+            folderSortCollator.compare(folderNameOf(a), folderNameOf(b)),
+          );
+          const startIdx = slot ? Math.max(0, EDIT_DATASET_SLOTS.indexOf(slot)) : 0;
+          const targetSlots = EDIT_DATASET_SLOTS.slice(startIdx).concat(
+            EDIT_DATASET_SLOTS.slice(0, startIdx),
+          );
+          for (let i = 0; i < ordered.length; i += 1) {
+            setEditDatasetFolder(targetSlots[i], ordered[i]);
+          }
         } else if (slot) {
           setEditDatasetFolder(slot, paths[0]);
         } else {
-          return;
+          const firstEmpty = EDIT_DATASET_SLOTS.find((s) => !editDatasetFolders[s]?.trim());
+          if (!firstEmpty) return;
+          setEditDatasetFolder(firstEmpty, paths[0]);
         }
         await applyModeChange({ forceReload: true });
       }
