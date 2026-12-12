@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import {
   entries, interactionMode, gridContainer, CELL_GAP, currentScanId, highResThumbs,
+  thumbDimsByPath,
   getCaptionForPath, setCaptionForPath,
 } from './state.js';
 import { columns, cellBlockHeight, visibleCells, syncVisibleCaptionInputsFromState } from './grid.js';
@@ -14,10 +15,12 @@ let c1Img;
 let abMissingEl;
 let abBadgeEl;
 let abBadgeTextEl;
-let abBadgeHintEl;
+let abDimsEl;
+let c2Pane;
 let c2Stage;
 let c2Img;
 let c2MissingEl;
+let c2DimsEl;
 let currentIndex = -1;
 let boundKey = null;
 let boundKeyUp = null;
@@ -129,6 +132,69 @@ function renderMissingMarkup(title, subtitle) {
   `;
 }
 
+function getSlotDims(entry, slot, imgEl) {
+  const slotPath = entry?.slots?.[slot]?.path;
+  if (!slotPath) return null;
+  if (imgEl && !imgEl.hidden && imgEl.complete && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+    return { width: imgEl.naturalWidth, height: imgEl.naturalHeight };
+  }
+  return thumbDimsByPath.get(slotPath) || null;
+}
+
+function dimsEqual(a, b) {
+  return Boolean(a && b && a.width === b.width && a.height === b.height);
+}
+
+function setDimsReadout(el, text, state) {
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle('image-viewer__dims--match', state === 'match');
+  el.classList.toggle('image-viewer__dims--mismatch', state === 'mismatch');
+}
+
+function syncTripletDimsUI() {
+  const entry = entries[currentIndex];
+  if (!entry?.isTriplet) {
+    if (abDimsEl) abDimsEl.hidden = true;
+    if (c2DimsEl) c2DimsEl.hidden = true;
+    return;
+  }
+
+  const targetDims = getSlotDims(entry, 'target', img);
+  const c1Dims = getSlotDims(entry, 'control1', c1Img);
+  const c2Dims = getSlotDims(entry, 'control2', c2Img);
+  const revealing = abPointerActive || abKeyActive;
+
+  if (abDimsEl) {
+    abDimsEl.hidden = false;
+    const shownDims = revealing ? c1Dims : targetDims;
+    if (!shownDims) {
+      setDimsReadout(abDimsEl, revealing ? 'Control 1 missing' : 'Target missing', 'mismatch');
+    } else if (targetDims && c1Dims) {
+      const match = dimsEqual(targetDims, c1Dims);
+      setDimsReadout(abDimsEl, `${shownDims.width} \u00d7 ${shownDims.height}`, match ? 'match' : 'mismatch');
+    } else {
+      const hasOtherSlot = Boolean(revealing ? entry.slots?.target?.path : entry.slots?.control1?.path);
+      setDimsReadout(abDimsEl, `${shownDims.width} \u00d7 ${shownDims.height}`, hasOtherSlot ? 'neutral' : 'mismatch');
+    }
+  }
+
+  if (c2DimsEl) {
+    c2DimsEl.hidden = false;
+    if (!c2Dims) {
+      setDimsReadout(c2DimsEl, 'Control 2 missing', 'mismatch');
+    } else {
+      const refDims = targetDims || c1Dims;
+      if (refDims) {
+        const match = dimsEqual(c2Dims, refDims);
+        setDimsReadout(c2DimsEl, `${c2Dims.width} \u00d7 ${c2Dims.height}`, match ? 'match' : 'mismatch');
+      } else {
+        setDimsReadout(c2DimsEl, `${c2Dims.width} \u00d7 ${c2Dims.height}`, 'mismatch');
+      }
+    }
+  }
+}
+
 function syncTripletRevealUI() {
   const entry = entries[currentIndex];
   if (!abStage || !entry?.isTriplet) return;
@@ -151,14 +217,14 @@ function syncTripletRevealUI() {
     } else if (!revealing && !hasTarget) {
       abMissingEl.hidden = false;
       abMissingEl.classList.add('image-viewer__missing-pane--overlay');
-      abMissingEl.innerHTML = renderMissingMarkup('Missing Target', `${entry.key} · Hold click for Control 1`);
+      abMissingEl.innerHTML = renderMissingMarkup('Missing Target', entry.key);
     } else {
       abMissingEl.hidden = true;
       abMissingEl.classList.remove('image-viewer__missing-pane--overlay');
     }
   }
 
-  if (abBadgeEl && abBadgeTextEl && abBadgeHintEl) {
+  if (abBadgeEl && abBadgeTextEl) {
     abBadgeEl.hidden = false;
     abBadgeEl.classList.remove(
       'image-viewer__stage-badge--target',
@@ -169,25 +235,20 @@ function syncTripletRevealUI() {
       if (hasC1) {
         abBadgeEl.classList.add('image-viewer__stage-badge--c1');
         abBadgeTextEl.textContent = 'Control 1';
-        abBadgeHintEl.textContent = 'Release for Target';
-        abBadgeHintEl.hidden = !hasTarget;
       } else {
         abBadgeEl.classList.add('image-viewer__stage-badge--warn');
         abBadgeTextEl.textContent = 'Control 1 missing';
-        abBadgeHintEl.hidden = true;
       }
     } else if (hasTarget) {
       abBadgeEl.classList.add('image-viewer__stage-badge--target');
       abBadgeTextEl.textContent = 'Target';
-      abBadgeHintEl.textContent = hasC1 ? 'Hold click for C1' : 'Control 1 missing';
-      abBadgeHintEl.hidden = false;
     } else {
       abBadgeEl.classList.add('image-viewer__stage-badge--warn');
       abBadgeTextEl.textContent = 'Target missing';
-      abBadgeHintEl.textContent = hasC1 ? 'Hold click for C1' : '';
-      abBadgeHintEl.hidden = !hasC1;
     }
   }
+
+  syncTripletDimsUI();
 }
 
 function resetRevealState() {
@@ -213,12 +274,14 @@ function renderViewerEntry(entry) {
     }
     if (abMissingEl) abMissingEl.hidden = true;
     if (abBadgeEl) abBadgeEl.hidden = true;
-    if (c2Stage) c2Stage.hidden = true;
+    if (abDimsEl) abDimsEl.hidden = true;
+    if (c2Pane) c2Pane.hidden = true;
     if (c2Img) {
       c2Img.removeAttribute('src');
       c2Img.alt = '';
     }
     if (c2MissingEl) c2MissingEl.hidden = true;
+    if (c2DimsEl) c2DimsEl.hidden = true;
     return;
   }
 
@@ -250,8 +313,8 @@ function renderViewerEntry(entry) {
     }
   }
 
-  if (c2Stage) {
-    c2Stage.hidden = false;
+  if (c2Pane) {
+    c2Pane.hidden = false;
     if (c2Slot?.path) {
       if (c2Img) {
         c2Img.hidden = false;
@@ -379,10 +442,12 @@ function closeImageViewer() {
     c2Img.removeAttribute('src');
     c2Img.alt = '';
   }
-  if (c2Stage) c2Stage.hidden = true;
+  if (c2Pane) c2Pane.hidden = true;
   if (abMissingEl) abMissingEl.hidden = true;
   if (abBadgeEl) abBadgeEl.hidden = true;
+  if (abDimsEl) abDimsEl.hidden = true;
   if (c2MissingEl) c2MissingEl.hidden = true;
+  if (c2DimsEl) c2DimsEl.hidden = true;
   currentIndex = -1;
   captionEditPath = null;
   if (captionInput) {
@@ -679,10 +744,22 @@ export function initImageViewer() {
   abMissingEl = document.getElementById('image-viewer-ab-missing');
   abBadgeEl = document.getElementById('image-viewer-ab-badge');
   abBadgeTextEl = document.getElementById('image-viewer-ab-badge-text');
-  abBadgeHintEl = document.getElementById('image-viewer-ab-badge-hint');
+  abDimsEl = document.getElementById('image-viewer-ab-dims');
+  c2Pane = document.getElementById('image-viewer-c2-pane');
   c2Stage = document.getElementById('image-viewer-c2-stage');
   c2Img = document.getElementById('image-viewer-c2-img');
   c2MissingEl = document.getElementById('image-viewer-c2-missing');
+  c2DimsEl = document.getElementById('image-viewer-c2-dims');
+
+  img.addEventListener('load', () => {
+    if (isOpen() && isTripletEntry()) syncTripletDimsUI();
+  });
+  c1Img?.addEventListener('load', () => {
+    if (isOpen() && isTripletEntry()) syncTripletDimsUI();
+  });
+  c2Img?.addEventListener('load', () => {
+    if (isOpen() && isTripletEntry()) syncTripletDimsUI();
+  });
 
   captionPanel = document.getElementById('image-viewer-caption-panel');
   captionInput = document.getElementById('image-viewer-caption');
@@ -719,8 +796,16 @@ export function initImageViewer() {
     });
   }
 
-  if (c2Stage) {
-    c2Stage.addEventListener('click', (e) => {
+  if (c2Pane) {
+    c2Pane.addEventListener('click', (e) => {
+      if (isTripletEntry()) {
+        e.stopPropagation();
+      }
+    });
+  }
+
+  if (abDimsEl) {
+    abDimsEl.addEventListener('click', (e) => {
       if (isTripletEntry()) {
         e.stopPropagation();
       }

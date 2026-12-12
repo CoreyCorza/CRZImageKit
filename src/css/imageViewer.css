@@ -42,6 +42,19 @@
   max-height: 100%;
 }
 
+.image-viewer__pane {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.image-viewer__pane[hidden] {
+  display: none !important;
+}
+
 .image-viewer__ab-stage {
   position: relative;
   display: flex;
@@ -168,7 +181,7 @@
 
 .image-viewer--triplet .image-viewer__ab-stage .image-viewer__img {
   max-width: min(46vw, calc((100vw - 360px) / 2));
-  max-height: calc(100vh - 108px);
+  max-height: calc(100vh - 134px);
   cursor: pointer;
 }
 
@@ -191,7 +204,7 @@
   width: auto;
   height: auto;
   max-width: min(46vw, calc((100vw - 360px) / 2)) !important;
-  max-height: calc(100vh - 108px) !important;
+  max-height: calc(100vh - 134px) !important;
 }
 
 /* Instant 0ms A/B swap while left mouse button (or Space) is held */
@@ -201,10 +214,6 @@
 
 .image-viewer__ab-stage.is-revealing-c1 .image-viewer__c1-img {
   opacity: 1;
-}
-
-.image-viewer__ab-stage.is-revealing-c1 {
-  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.72);
 }
 
 .image-viewer__c2-stage {
@@ -221,13 +230,33 @@
 .image-viewer__c2-stage[hidden],
 .image-viewer__c1-img[hidden],
 .image-viewer__missing-pane[hidden],
-.image-viewer__stage-badge[hidden] {
+.image-viewer__stage-badge[hidden],
+.image-viewer__dims[hidden] {
   display: none !important;
 }
 
 .image-viewer--triplet .image-viewer__c2-img {
   max-width: min(44vw, calc((100vw - 360px) / 2));
-  max-height: calc(100vh - 108px);
+  max-height: calc(100vh - 134px);
+}
+
+.image-viewer__dims {
+  margin-top: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  color: var(--text-dim);
+  user-select: none;
+}
+
+.image-viewer__dims--match {
+  color: #4ade80;
+}
+
+.image-viewer__dims--mismatch {
+  color: #fb923c;
 }
 
 .image-viewer--triplet .image-viewer__caption-panel {
@@ -354,6 +383,7 @@
   .image-viewer--triplet .image-viewer__ab-stage .image-viewer__img,
   .image-viewer--triplet .image-viewer__c2-img {
     max-width: min(42vw, calc((100vw - 290px) / 2));
+    max-height: calc(100vh - 134px);
   }
 }
 
