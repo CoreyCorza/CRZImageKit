@@ -16,6 +16,9 @@ let abMissingEl;
 let abBadgeEl;
 let abBadgeTextEl;
 let abDimsEl;
+let abSwapBtn;
+let abSwapPrimaryEl;
+let abSwapSecondaryEl;
 let c2Pane;
 let c2Stage;
 let c2Img;
@@ -29,6 +32,14 @@ let counterEl = null;
 let abPointerActive = false;
 let abKeyActive = false;
 let suppressBackdropClose = false;
+
+const AB_SWAP_KEY = 'crz-imagekit-ab-swapped';
+let abSwapped = false;
+try {
+  abSwapped = localStorage.getItem(AB_SWAP_KEY) === '1';
+} catch {
+  abSwapped = false;
+}
 
 // ── Caption editor (right-hand panel) ──
 let captionPanel = null;
@@ -152,6 +163,20 @@ function setDimsReadout(el, text, state) {
   el.classList.toggle('image-viewer__dims--mismatch', state === 'mismatch');
 }
 
+function isShowingControl1() {
+  const revealing = abPointerActive || abKeyActive;
+  return abSwapped ? !revealing : revealing;
+}
+
+function syncAbSwapButton() {
+  if (!abSwapBtn) return;
+  const triplet = isOpen() && isTripletEntry();
+  abSwapBtn.hidden = !triplet;
+  abSwapBtn.setAttribute('aria-pressed', abSwapped ? 'true' : 'false');
+  if (abSwapPrimaryEl) abSwapPrimaryEl.textContent = abSwapped ? 'Control 1' : 'Target';
+  if (abSwapSecondaryEl) abSwapSecondaryEl.textContent = abSwapped ? 'Target' : 'Control 1';
+}
+
 function syncTripletDimsUI() {
   const entry = entries[currentIndex];
   if (!entry?.isTriplet) {
@@ -163,18 +188,18 @@ function syncTripletDimsUI() {
   const targetDims = getSlotDims(entry, 'target', img);
   const c1Dims = getSlotDims(entry, 'control1', c1Img);
   const c2Dims = getSlotDims(entry, 'control2', c2Img);
-  const revealing = abPointerActive || abKeyActive;
+  const showingC1 = isShowingControl1();
 
   if (abDimsEl) {
     abDimsEl.hidden = false;
-    const shownDims = revealing ? c1Dims : targetDims;
+    const shownDims = showingC1 ? c1Dims : targetDims;
     if (!shownDims) {
-      setDimsReadout(abDimsEl, revealing ? 'Control 1 missing' : 'Target missing', 'mismatch');
+      setDimsReadout(abDimsEl, showingC1 ? 'Control 1 missing' : 'Target missing', 'mismatch');
     } else if (targetDims && c1Dims) {
       const match = dimsEqual(targetDims, c1Dims);
       setDimsReadout(abDimsEl, `${shownDims.width} \u00d7 ${shownDims.height}`, match ? 'match' : 'mismatch');
     } else {
-      const hasOtherSlot = Boolean(revealing ? entry.slots?.target?.path : entry.slots?.control1?.path);
+      const hasOtherSlot = Boolean(showingC1 ? entry.slots?.target?.path : entry.slots?.control1?.path);
       setDimsReadout(abDimsEl, `${shownDims.width} \u00d7 ${shownDims.height}`, hasOtherSlot ? 'neutral' : 'mismatch');
     }
   }
@@ -195,20 +220,20 @@ function syncTripletRevealUI() {
 
   const hasTarget = Boolean(entry.slots?.target?.path);
   const hasC1 = Boolean(entry.slots?.control1?.path);
-  const revealing = abPointerActive || abKeyActive;
+  const showingC1 = isShowingControl1();
 
-  abStage.classList.toggle('is-revealing-c1', revealing && hasC1);
+  abStage.classList.toggle('is-revealing-c1', showingC1 && hasC1);
 
   if (abMissingEl) {
     if (!hasTarget && !hasC1) {
       abMissingEl.hidden = false;
       abMissingEl.classList.remove('image-viewer__missing-pane--overlay');
       abMissingEl.innerHTML = renderMissingMarkup('Missing Target & Control 1', entry.key);
-    } else if (revealing && !hasC1) {
+    } else if (showingC1 && !hasC1) {
       abMissingEl.hidden = false;
       abMissingEl.classList.add('image-viewer__missing-pane--overlay');
       abMissingEl.innerHTML = renderMissingMarkup('Missing Control 1', entry.key);
-    } else if (!revealing && !hasTarget) {
+    } else if (!showingC1 && !hasTarget) {
       abMissingEl.hidden = false;
       abMissingEl.classList.add('image-viewer__missing-pane--overlay');
       abMissingEl.innerHTML = renderMissingMarkup('Missing Target', entry.key);
@@ -225,7 +250,7 @@ function syncTripletRevealUI() {
       'image-viewer__stage-badge--c1',
       'image-viewer__stage-badge--warn',
     );
-    if (revealing) {
+    if (showingC1) {
       if (hasC1) {
         abBadgeEl.classList.add('image-viewer__stage-badge--c1');
         abBadgeTextEl.textContent = 'Control 1';
@@ -242,6 +267,7 @@ function syncTripletRevealUI() {
     }
   }
 
+  syncAbSwapButton();
   syncTripletDimsUI();
 }
 
@@ -269,6 +295,7 @@ function renderViewerEntry(entry) {
     if (abMissingEl) abMissingEl.hidden = true;
     if (abBadgeEl) abBadgeEl.hidden = true;
     if (abDimsEl) abDimsEl.hidden = true;
+    if (abSwapBtn) abSwapBtn.hidden = true;
     if (c2Pane) c2Pane.hidden = true;
     if (c2Img) {
       c2Img.removeAttribute('src');
@@ -437,6 +464,7 @@ function closeImageViewer() {
     c2Img.alt = '';
   }
   if (c2Pane) c2Pane.hidden = true;
+  if (abSwapBtn) abSwapBtn.hidden = true;
   if (abMissingEl) abMissingEl.hidden = true;
   if (abBadgeEl) abBadgeEl.hidden = true;
   if (abDimsEl) abDimsEl.hidden = true;
@@ -477,6 +505,7 @@ function openImageViewer(index) {
   renderViewerEntry(entry);
   root.removeAttribute('hidden');
   root.setAttribute('aria-hidden', 'false');
+  syncAbSwapButton();
   document.body.style.overflow = 'hidden';
   if (counterEl) counterEl.hidden = false;
   loadCaptionForCurrent();
@@ -739,6 +768,9 @@ export function initImageViewer() {
   abBadgeEl = document.getElementById('image-viewer-ab-badge');
   abBadgeTextEl = document.getElementById('image-viewer-ab-badge-text');
   abDimsEl = document.getElementById('image-viewer-ab-dims');
+  abSwapBtn = document.getElementById('image-viewer-ab-swap');
+  abSwapPrimaryEl = document.getElementById('image-viewer-ab-swap-primary');
+  abSwapSecondaryEl = document.getElementById('image-viewer-ab-swap-secondary');
   c2Pane = document.getElementById('image-viewer-c2-pane');
   c2Stage = document.getElementById('image-viewer-c2-stage');
   c2Img = document.getElementById('image-viewer-c2-img');
@@ -803,6 +835,19 @@ export function initImageViewer() {
       if (isTripletEntry()) {
         e.stopPropagation();
       }
+    });
+  }
+
+  if (abSwapBtn) {
+    abSwapBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      abSwapped = !abSwapped;
+      try {
+        localStorage.setItem(AB_SWAP_KEY, abSwapped ? '1' : '0');
+      } catch { /* ignore storage errors */ }
+      syncTripletRevealUI();
+      root.focus({ preventScroll: true });
     });
   }
 

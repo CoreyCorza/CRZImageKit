@@ -160,10 +160,59 @@
 
 /* ── Edit Dataset triplet preview: A/B (Target ↔ Control 1) + Control 2 ── */
 
+.image-viewer--triplet {
+  padding-top: max(54px, env(safe-area-inset-top));
+}
+
 .image-viewer--triplet .image-viewer__frame {
   gap: 14px;
   max-width: calc(100vw - 40px);
-  max-height: calc(100vh - 96px);
+  max-height: calc(100vh - 130px);
+}
+
+.viewer-ab-swap {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 13050;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(24, 24, 28, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-size-small);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  user-select: none;
+  transition: background var(--hover-transition), border-color var(--hover-transition);
+}
+
+.viewer-ab-swap:hover {
+  background: rgba(42, 42, 48, 0.88);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.viewer-ab-swap[aria-pressed="true"] {
+  background: rgba(30, 44, 74, 0.86);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #e0eeff;
+}
+
+.viewer-ab-swap svg {
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+.viewer-ab-swap[hidden] {
+  display: none !important;
 }
 
 .image-viewer--triplet .image-viewer__media {
@@ -181,7 +230,7 @@
 
 .image-viewer--triplet .image-viewer__ab-stage .image-viewer__img {
   max-width: min(46vw, calc((100vw - 360px) / 2));
-  max-height: calc(100vh - 134px);
+  max-height: calc(100vh - 160px);
   cursor: pointer;
 }
 
@@ -204,7 +253,7 @@
   width: auto;
   height: auto;
   max-width: min(46vw, calc((100vw - 360px) / 2)) !important;
-  max-height: calc(100vh - 134px) !important;
+  max-height: calc(100vh - 160px) !important;
 }
 
 /* Instant 0ms A/B swap while left mouse button (or Space) is held */
@@ -237,7 +286,7 @@
 
 .image-viewer--triplet .image-viewer__c2-img {
   max-width: min(44vw, calc((100vw - 360px) / 2));
-  max-height: calc(100vh - 134px);
+  max-height: calc(100vh - 160px);
 }
 
 .image-viewer__dims {
@@ -383,7 +432,7 @@
   .image-viewer--triplet .image-viewer__ab-stage .image-viewer__img,
   .image-viewer--triplet .image-viewer__c2-img {
     max-width: min(42vw, calc((100vw - 290px) / 2));
-    max-height: calc(100vh - 134px);
+    max-height: calc(100vh - 160px);
   }
 }
 
