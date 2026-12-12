@@ -123,6 +123,15 @@ export function initSidePanelContent() {
     </div>
     <div class="panel-utility-card">
       <h3 class="panel-check-subheader">Prefix / Suffix</h3>
+      <div class="panel-row" id="affix-scope-row" hidden>
+        <label class="panel-field-label" for="affix-scope">Apply to</label>
+        <select id="affix-scope" class="panel-input" autocomplete="off">
+          <option value="all" selected>All images</option>
+          <option value="control1">Only Control 1</option>
+          <option value="control2">Only Control 2</option>
+          <option value="target">Only Target</option>
+        </select>
+      </div>
       <div class="panel-row">
         <label class="panel-field-label" for="affix-operation">Operation</label>
         <select id="affix-operation" class="panel-input" autocomplete="off">
@@ -149,7 +158,7 @@ export function initSidePanelContent() {
       </div>
       <button type="button" class="panel-btn-primary" id="btn-panel-resize">Resize</button>
     </div>
-    <div class="panel-utility-card">
+    <div class="panel-utility-card" id="panel-card-split">
       <h3 class="panel-check-subheader">Split</h3>
       <div class="panel-row">
         <label class="panel-field-label" for="split-suffix">Suffix</label>

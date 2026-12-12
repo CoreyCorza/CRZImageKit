@@ -174,15 +174,20 @@ export function initEditDataset() {
 
     if (active) {
       if (!wasActive || forceReload) {
+        const transitioned = !wasActive;
         wasActive = true;
         lastError = null;
         lastStats = null;
+        if (transitioned) {
+          window.dispatchEvent(new CustomEvent('edit-dataset-state-changed'));
+        }
         await loadEditDataset();
       }
     } else if (wasActive) {
       wasActive = false;
       lastError = null;
       lastStats = null;
+      window.dispatchEvent(new CustomEvent('edit-dataset-state-changed'));
       await exitEditDatasetMode();
       syncUI();
     }
@@ -490,6 +495,7 @@ export function initEditDataset() {
   // If Edit Dataset was left active with all 3 folders configured from the last session, load it.
   if (isEditDatasetActive()) {
     wasActive = true;
+    window.dispatchEvent(new CustomEvent('edit-dataset-state-changed'));
     loadEditDataset().catch((err) => console.error('loadEditDataset init', err));
   }
 }

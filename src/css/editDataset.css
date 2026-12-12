@@ -597,3 +597,9 @@
 .thumb-info-dims--mismatch {
   color: #fdba74;
 }
+
+.panel-utility-card--disabled {
+  opacity: 0.38;
+  pointer-events: none;
+  filter: grayscale(0.35);
+}

@@ -5,10 +5,13 @@ import {
   currentFolder, currentScanId, highResThumbs,
   entries, interactionMode, selectedIndices,
   thumbPaths, thumbDims,
+  isEditDatasetActive, editDatasetFolders, editDatasetSuffixes,
 } from './state.js';
 import { refreshFolder, softRescan } from './folder.js';
 import { refreshCheckGridOverlay, visibleCells } from './grid.js';
 import { renameWithAffixes } from './filenameAffixes.js';
+import { EDIT_DATASET_SLOTS, EDIT_DATASET_SLOT_LABELS } from './editDatasetMatching.js';
+import { renameEditDatasetTriplets } from './editDatasetRename.js';
 import { setSidePanelOpen } from './panel.js';
 
 let consoleTaskActive = false;
@@ -386,11 +389,55 @@ async function logLinesYieldingCheck(lines, visualDupGroups = null) {
 }
 
 function requireFolder() {
-  if (!currentFolder) {
+  if (!currentFolder && !isEditDatasetActive()) {
     logLine('Open a folder first.');
     return false;
   }
   return true;
+}
+
+function tripletsInScope() {
+  if (interactionMode === 'select') {
+    const idx = Array.from(selectedIndices).sort((a, b) => a - b);
+    const selected = idx.map((i) => entries[i]).filter((e) => e?.isTriplet);
+    if (selected.length === 0) return { kind: 'empty', triplets: [] };
+    return { kind: 'selected', triplets: selected };
+  }
+  return { kind: 'all', triplets: entries.filter((e) => e?.isTriplet) };
+}
+
+function collectSlotPathsFromTriplets(triplets, slots = EDIT_DATASET_SLOTS) {
+  const out = [];
+  const seen = new Set();
+  for (const t of triplets) {
+    if (!t?.slots) continue;
+    for (const slot of slots) {
+      const p = t.slots[slot]?.path;
+      if (!p) continue;
+      const k = normalizePathKey(p);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+function syncEditDatasetUtilitiesUI(root) {
+  if (!root) return;
+  const editMode = isEditDatasetActive();
+  const affixScopeRow = root.querySelector('#affix-scope-row');
+  if (affixScopeRow) {
+    affixScopeRow.hidden = !editMode;
+  }
+  const splitCard = root.querySelector('#panel-card-split');
+  if (splitCard) {
+    splitCard.classList.toggle('panel-utility-card--disabled', editMode);
+    splitCard.setAttribute('aria-disabled', editMode ? 'true' : 'false');
+    for (const ctrl of splitCard.querySelectorAll('input, button, select')) {
+      ctrl.disabled = editMode;
+    }
+  }
 }
 
 /** When interaction mode is select: restrict batch ops to `selectedIndices`; `empty` = none selected. */
@@ -678,10 +725,26 @@ function canvasConvertImage(bytes, srcMime, targetMime, quality) {
 
 async function runConvert(root) {
   if (!requireFolder()) return;
-  const scope = pathsForBatch();
-  if (scope.kind === 'empty') {
-    logLine('Select at least one image (select mode is on).');
-    return;
+  const editMode = isEditDatasetActive();
+  let scope;
+  let allPaths;
+  if (editMode) {
+    const tScope = tripletsInScope();
+    if (tScope.kind === 'empty') {
+      logLine('Select at least one triplet (select mode is on).');
+      return;
+    }
+    scope = { kind: tScope.kind === 'selected' ? 'paths' : 'all', paths: collectSlotPathsFromTriplets(tScope.triplets) };
+    allPaths = scope.paths;
+  } else {
+    scope = pathsForBatch();
+    if (scope.kind === 'empty') {
+      logLine('Select at least one image (select mode is on).');
+      return;
+    }
+    allPaths = scope.kind === 'paths'
+      ? scope.paths
+      : entries.map((e) => e.path);
   }
   const targetFormat = root.querySelector('#convert-format').value;
   const onlySourceFormat = root.querySelector('#convert-only-source-format').checked;
@@ -690,9 +753,6 @@ async function runConvert(root) {
   const quality = targetMime === 'image/png' ? undefined : 0.92;
 
   beginTask();
-  const allPaths = scope.kind === 'paths'
-    ? scope.paths
-    : entries.map((e) => e.path);
 
   const paths = onlySourceFormat
     ? allPaths.filter((p) => {
@@ -702,7 +762,11 @@ async function runConvert(root) {
       })
     : allPaths;
 
-  logLine(`Starting conversion → ${targetLabel} (.${targetExt}), ${paths.length} file(s)…`);
+  logLine(
+    editMode
+      ? `Starting triplet conversion → ${targetLabel} (.${targetExt}), ${paths.length} image(s) across Control 1, Control 2 & Target…`
+      : `Starting conversion → ${targetLabel} (.${targetExt}), ${paths.length} file(s)…`,
+  );
 
   let converted = 0;
   let skippedCount = 0;
@@ -760,15 +824,19 @@ async function runConvert(root) {
     }
     logSummaryLine(`Summary — Total images processed: ${total}`);
 
-    const convertedPaths = scope.kind === 'paths' ? scope.paths : entries.map((e) => e.path);
-    const convertMappings = computeConvertMappings(convertedPaths, targetExt);
-    await softRescan({
-      buildThumbMapping: (oldEntries, newEntries) =>
-        buildPathBasedThumbMapping(oldEntries, newEntries, convertMappings),
-      onEntriesLoaded: scope.kind === 'paths'
-        ? () => restoreSelectionAfterConvert(scope.paths, targetExt)
-        : undefined,
-    });
+    if (editMode) {
+      await refreshFolder();
+    } else {
+      const convertedPaths = scope.kind === 'paths' ? scope.paths : entries.map((e) => e.path);
+      const convertMappings = computeConvertMappings(convertedPaths, targetExt);
+      await softRescan({
+        buildThumbMapping: (oldEntries, newEntries) =>
+          buildPathBasedThumbMapping(oldEntries, newEntries, convertMappings),
+        onEntriesLoaded: scope.kind === 'paths'
+          ? () => restoreSelectionAfterConvert(scope.paths, targetExt)
+          : undefined,
+      });
+    }
   } catch (e) {
     logTaskInvokeError('convert error', e);
   } finally {
@@ -777,12 +845,7 @@ async function runConvert(root) {
 }
 
 async function runRename(root) {
-  if (!requireFolder()) return;
-  const scope = pathsForBatch();
-  if (scope.kind === 'empty') {
-    logLine('Select at least one image (select mode is on).');
-    return;
-  }
+  if (consoleTaskActive || !requireFolder()) return;
   const basename = root.querySelector('#rename-base').value;
   const start = Number(root.querySelector('#rename-start').value);
   const padding = Number(root.querySelector('#rename-padding').value);
@@ -795,6 +858,52 @@ async function runRename(root) {
     return;
   }
   const basePart = basename.trim() === '' ? '(no basename)' : `"${basename.trim()}"`;
+
+  if (isEditDatasetActive()) {
+    const tScope = tripletsInScope();
+    if (tScope.kind === 'empty') {
+      logLine('Select at least one triplet (select mode is on).');
+      return;
+    }
+    if (tScope.triplets.length === 0) {
+      logLine('No triplets to rename.');
+      return;
+    }
+    let cancelled = false;
+    cancelAffixTask = () => { cancelled = true; };
+    beginTask();
+    logLine(
+      `Starting triplet rename (basename ${basePart}, start ${start}, padding ${padding}, ${tScope.triplets.length} triplet(s))…`,
+    );
+    try {
+      const res = await renameEditDatasetTriplets(
+        tScope.triplets,
+        { basename, start, padding, suffixes: editDatasetSuffixes },
+        { exists, rename },
+        setTaskProgress,
+        () => cancelled,
+      );
+      await logLinesYielding(res.lines);
+      logLine('Triplet rename finished.');
+      logSummaryLine(
+        `Summary — Renamed ${res.tripletsRenamed} triplet(s) (${res.imagesRenamed} image(s), ${res.captionsRenamed} caption(s))`,
+      );
+      await refreshFolder();
+    } catch (e) {
+      logTaskInvokeError('Triplet rename', e);
+      if (String(e).includes('could not restore:')) await refreshFolder();
+    } finally {
+      cancelAffixTask = null;
+      endTask();
+    }
+    return;
+  }
+
+  const scope = pathsForBatch();
+  if (scope.kind === 'empty') {
+    logLine('Select at least one image (select mode is on).');
+    return;
+  }
   beginTask();
   if (scope.kind === 'paths') {
     logLine(`Starting rename (basename ${basePart}, start ${start}, padding ${padding}, ${scope.paths.length} selected)…`);
@@ -840,12 +949,33 @@ async function runRename(root) {
 
 async function runAffix(root) {
   if (consoleTaskActive || !requireFolder()) return;
-  const scope = pathsForBatch();
-  if (scope.kind === 'empty') {
-    logLine('Select at least one image (select mode is on).');
-    return;
+  const editMode = isEditDatasetActive();
+  let scope;
+  let paths;
+  let scopeDesc = '';
+
+  if (editMode) {
+    const tScope = tripletsInScope();
+    if (tScope.kind === 'empty') {
+      logLine('Select at least one triplet (select mode is on).');
+      return;
+    }
+    const affixScope = root.querySelector('#affix-scope')?.value || 'all';
+    const targetSlots = affixScope === 'all' ? EDIT_DATASET_SLOTS : [affixScope];
+    scopeDesc = affixScope === 'all'
+      ? 'all folders'
+      : EDIT_DATASET_SLOT_LABELS[affixScope] || affixScope;
+    paths = collectSlotPathsFromTriplets(tScope.triplets, targetSlots);
+    scope = { kind: tScope.kind === 'selected' ? 'paths' : 'all', paths };
+  } else {
+    scope = pathsForBatch();
+    if (scope.kind === 'empty') {
+      logLine('Select at least one image (select mode is on).');
+      return;
+    }
+    paths = scope.kind === 'paths' ? scope.paths : entries.map((e) => e.path);
   }
-  const paths = scope.kind === 'paths' ? scope.paths : entries.map((e) => e.path);
+
   if (!paths.length) {
     logLine('No images to rename.');
     return;
@@ -860,8 +990,11 @@ async function runAffix(root) {
       paths, root.querySelector('#affix-prefix').value, root.querySelector('#affix-suffix').value,
       { exists, rename }, setTaskProgress, () => cancelled, operation,
     );
-    logLine(`Prefix / suffix ${operation === 'remove' ? 'removed from' : 'added to'} ${mappings.size} image(s).`);
-    if (currentFolder === folder) {
+    const suffixNote = editMode ? ` (${scopeDesc})` : '';
+    logLine(`Prefix / suffix ${operation === 'remove' ? 'removed from' : 'added to'} ${mappings.size} image(s)${suffixNote}.`);
+    if (editMode) {
+      await refreshFolder();
+    } else if (currentFolder === folder) {
       const normalized = new Map([...mappings].map(([a, b]) => [normalizePathKey(a), normalizePathKey(b)]));
       await softRescan({
         buildThumbMapping: (oldEntries, newEntries) => buildPathBasedThumbMapping(oldEntries, newEntries, normalized),
@@ -871,7 +1004,7 @@ async function runAffix(root) {
     }
   } catch (e) {
     logLine(`Prefix / suffix: ${e.message || e}`);
-    if (currentFolder === folder && String(e).includes('could not restore:')) await refreshFolder();
+    if ((editMode || currentFolder === folder) && String(e).includes('could not restore:')) await refreshFolder();
   } finally {
     cancelAffixTask = null;
     endTask();
@@ -879,6 +1012,7 @@ async function runAffix(root) {
 }
 
 async function runSplit(root) {
+  if (isEditDatasetActive()) return;
   if (!requireFolder()) return;
   const scope = pathsForBatch();
   if (scope.kind === 'empty') {
@@ -1011,8 +1145,54 @@ async function runSplit(root) {
 
 async function runCleanup() {
   if (!requireFolder()) return;
+  const editMode = isEditDatasetActive();
   beginTask();
   try {
+    if (editMode) {
+      logLine('Scanning Control 1, Control 2, and Target for orphaned caption files (.txt with no matching image)…');
+      const seenFolders = new Set();
+      const orphanItems = [];
+      for (const slot of EDIT_DATASET_SLOTS) {
+        const folder = editDatasetFolders[slot]?.trim();
+        if (!folder) continue;
+        const norm = normalizePathKey(folder);
+        if (seenFolders.has(norm)) continue;
+        seenFolders.add(norm);
+        const found = await invoke('find_orphan_captions', { folder });
+        if (Array.isArray(found)) {
+          for (const p of found) {
+            orphanItems.push({ slot, path: p });
+          }
+        }
+      }
+      if (orphanItems.length === 0) {
+        logLine('No orphaned caption files found across Edit Dataset folders — all clean.');
+        logSummaryLine('Summary — Deleted: 0 file(s)');
+        return;
+      }
+      logLine(`Found ${orphanItems.length} orphaned caption file(s):`);
+      for (const item of orphanItems) {
+        logLine(`  · [${EDIT_DATASET_SLOT_LABELS[item.slot]}] ${fileNameFromPath(item.path)}`);
+      }
+      const ok = window.confirm(
+        `Delete ${orphanItems.length} orphaned caption file(s) across your Edit Dataset folders? These .txt files have no image with a matching name. This cannot be undone.`
+      );
+      if (!ok) {
+        logLine('Cancelled — nothing deleted.');
+        return;
+      }
+      const res = await invoke('delete_files', { paths: orphanItems.map((i) => i.path) });
+      const deleted = Number(res?.deleted ?? 0);
+      const failed = res?.failed ?? [];
+      logSummaryLine(`Summary — Deleted orphaned caption file(s): ${deleted}`);
+      if (Array.isArray(failed) && failed.length > 0) {
+        logSummaryLine(`Summary — Failed: ${failed.length} file(s) (links open File Explorer)`);
+        for (const fp of failed) logSummaryExplorerLink(fp);
+      }
+      await refreshFolder().catch(() => {});
+      return;
+    }
+
     logLine('Scanning for orphaned caption files (.txt with no image of the same name)…');
     const orphans = await invoke('find_orphan_captions', { folder: currentFolder });
     if (!Array.isArray(orphans) || orphans.length === 0) {
@@ -1101,10 +1281,24 @@ function canvasResizeImage(bytes, mime, maxPx) {
 
 async function runResize(root) {
   if (!requireFolder()) return;
-  const scope = pathsForBatch();
-  if (scope.kind === 'empty') {
-    logLine('Select at least one image (select mode is on).');
-    return;
+  const editMode = isEditDatasetActive();
+  let paths;
+  if (editMode) {
+    const tScope = tripletsInScope();
+    if (tScope.kind === 'empty') {
+      logLine('Select at least one triplet (select mode is on).');
+      return;
+    }
+    paths = collectSlotPathsFromTriplets(tScope.triplets);
+  } else {
+    const scope = pathsForBatch();
+    if (scope.kind === 'empty') {
+      logLine('Select at least one image (select mode is on).');
+      return;
+    }
+    paths = scope.kind === 'paths'
+      ? scope.paths
+      : entries.map((e) => e.path);
   }
   const maxPx = parseInt(root.querySelector('#resize-max-px')?.value, 10);
   if (!Number.isInteger(maxPx) || maxPx < 1) {
@@ -1112,10 +1306,11 @@ async function runResize(root) {
     return;
   }
   beginTask();
-  const paths = scope.kind === 'paths'
-    ? scope.paths
-    : entries.map((e) => e.path);
-  logLine(`Starting resize (max longest side ${maxPx} px, ${paths.length} file(s))…`);
+  logLine(
+    editMode
+      ? `Starting resize (max longest side ${maxPx} px, ${paths.length} image(s) across Control 1, Control 2 & Target)…`
+      : `Starting resize (max longest side ${maxPx} px, ${paths.length} file(s))…`,
+  );
 
   let resized = 0;
   let skipped = 0;
@@ -1174,12 +1369,18 @@ async function runResize(root) {
 
     if (resizedPaths.length > 0) {
       const items = [];
-      for (const rp of resizedPaths) {
-        const rpNorm = normalizePathKey(rp);
-        for (let i = 0; i < entries.length; i++) {
-          if (normalizePathKey(entries[i].path) === rpNorm) {
-            items.push({ index: i, path: entries[i].path });
-            break;
+      if (editMode) {
+        for (let i = 0; i < resizedPaths.length; i += 1) {
+          items.push({ index: i, path: resizedPaths[i] });
+        }
+      } else {
+        for (const rp of resizedPaths) {
+          const rpNorm = normalizePathKey(rp);
+          for (let i = 0; i < entries.length; i++) {
+            if (normalizePathKey(entries[i].path) === rpNorm) {
+              items.push({ index: i, path: entries[i].path });
+              break;
+            }
           }
         }
       }
@@ -1298,6 +1499,9 @@ export async function initPanelBatch() {
 
   const root = document.getElementById('side-panel-inner');
   if (!root) return;
+
+  syncEditDatasetUtilitiesUI(root);
+  window.addEventListener('edit-dataset-state-changed', () => syncEditDatasetUtilitiesUI(root));
 
   syncConvertSourceFilter(root);
   root.querySelector('#convert-only-source-format')?.addEventListener('change', () => syncConvertSourceFilter(root));
