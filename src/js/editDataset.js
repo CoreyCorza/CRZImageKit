@@ -1,4 +1,5 @@
 import { open } from '@tauri-apps/plugin-dialog';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
 import {
   currentFolder,
   editDatasetEnabled,
@@ -295,6 +296,106 @@ export function initEditDataset() {
     clearEditDatasetFolders();
     await applyModeChange();
   });
+
+  function setDragHighlight(slotName, highlightPanel = false) {
+    panel.classList.toggle('drag-over-panel', highlightPanel);
+    for (const row of panel.querySelectorAll('.edit-dataset-slot-row')) {
+      row.classList.toggle('drag-over', Boolean(slotName && row.dataset.slot === slotName));
+    }
+  }
+
+  function hitTestPanelPosition(physicalPos) {
+    if (!physicalPos || panel.hidden) return { slot: null, inPanel: false };
+    const dpr = window.devicePixelRatio || 1;
+    const x = physicalPos.x / dpr;
+    const y = physicalPos.y / dpr;
+
+    for (const row of panel.querySelectorAll('.edit-dataset-slot-row')) {
+      const r = row.getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+        return { slot: row.dataset.slot || null, inPanel: true };
+      }
+    }
+
+    const pr = panel.getBoundingClientRect();
+    const inPanel = x >= pr.left && x <= pr.right && y >= pr.top && y <= pr.bottom;
+    return { slot: null, inPanel };
+  }
+
+  function assignMultipleDroppedFolders(paths) {
+    const remaining = [...paths];
+    const assigned = { control1: null, control2: null, target: null };
+    const matchers = [
+      ['control1', /(^|[\s_-])(control[\s_-]?1|ctrl[\s_-]?1|c1|source|input)([\s_-]|$)/i],
+      ['control2', /(^|[\s_-])(control[\s_-]?2|ctrl[\s_-]?2|c2|ref|reference)([\s_-]|$)/i],
+      ['target', /(^|[\s_-])(target|tgt|output|edited|result)([\s_-]|$)/i],
+    ];
+    for (const [slot, re] of matchers) {
+      const idx = remaining.findIndex((p) => {
+        const base = p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || '';
+        return re.test(base);
+      });
+      if (idx >= 0) {
+        assigned[slot] = remaining.splice(idx, 1)[0];
+      }
+    }
+    for (const slot of EDIT_DATASET_SLOTS) {
+      if (!assigned[slot] && remaining.length > 0) {
+        assigned[slot] = remaining.shift();
+      }
+      if (assigned[slot]) {
+        setEditDatasetFolder(slot, cleanPastedPath(assigned[slot]));
+      }
+    }
+  }
+
+  // Prevent browser/WebView2 default drag-drop text insertion into inputs.
+  panel.addEventListener('dragover', (e) => { e.preventDefault(); });
+  panel.addEventListener('drop', (e) => { e.preventDefault(); });
+
+  try {
+    getCurrentWebview().onDragDropEvent(async (event) => {
+      const payload = event?.payload;
+      if (!payload) return;
+
+      if (payload.type === 'leave') {
+        setDragHighlight(null, false);
+        return;
+      }
+
+      if (panel.hidden) {
+        setDragHighlight(null, false);
+        return;
+      }
+
+      if (payload.type === 'enter' || payload.type === 'over') {
+        const { slot, inPanel } = hitTestPanelPosition(payload.position);
+        setDragHighlight(slot, !slot && inPanel);
+        return;
+      }
+
+      if (payload.type === 'drop') {
+        const { slot, inPanel } = hitTestPanelPosition(payload.position);
+        setDragHighlight(null, false);
+        const paths = Array.isArray(payload.paths)
+          ? payload.paths.map(cleanPastedPath).filter(Boolean)
+          : [];
+        if (paths.length === 0 || (!slot && !inPanel)) return;
+
+        lastError = null;
+        if (paths.length >= 3) {
+          assignMultipleDroppedFolders(paths.slice(0, 3));
+        } else if (slot) {
+          setEditDatasetFolder(slot, paths[0]);
+        } else {
+          return;
+        }
+        await applyModeChange({ forceReload: true });
+      }
+    }).catch((err) => console.error('editDataset onDragDropEvent', err));
+  } catch (err) {
+    console.error('editDataset webview drag-drop setup', err);
+  }
 
   document.addEventListener('pointerdown', (e) => {
     if (pickingFolder || panel.hidden) return;

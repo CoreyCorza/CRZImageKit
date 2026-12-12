@@ -163,10 +163,39 @@
   border-radius: 7px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.05);
+  transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .edit-dataset-slot-row.missing-highlight {
   border-color: rgba(245, 158, 11, 0.42);
+}
+
+.edit-dataset-slot-row.drag-over {
+  background: rgba(115, 99, 255, 0.14);
+  border-color: rgba(115, 99, 255, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(115, 99, 255, 0.3);
+}
+
+.edit-dataset-slot-row[data-slot="control1"].drag-over {
+  background: rgba(96, 165, 250, 0.14);
+  border-color: rgba(96, 165, 250, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.28);
+}
+
+.edit-dataset-slot-row[data-slot="control2"].drag-over {
+  background: rgba(45, 212, 191, 0.14);
+  border-color: rgba(45, 212, 191, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.28);
+}
+
+.edit-dataset-slot-row[data-slot="target"].drag-over {
+  background: rgba(167, 139, 250, 0.16);
+  border-color: rgba(167, 139, 250, 0.75);
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.3);
+}
+
+.edit-dataset-panel.drag-over-panel {
+  border-color: rgba(115, 99, 255, 0.55);
 }
 
 .edit-dataset-slot-row__head {
