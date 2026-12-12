@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import {
   entries, thumbPaths, thumbDims,
+  thumbPathsByPath, thumbDimsByPath, isEditDatasetActive,
   CELL_GAP, CELL_SIZE, CELL_SIZE_MIN, CELL_SIZE_MAX,
   BUFFER_ROWS,
   gridContainer, gridSpacer, gridViewport,
@@ -14,6 +15,11 @@ import {
   verifyFlaggedPaths,
   verifyReasons,
 } from './state.js';
+import {
+  EDIT_DATASET_SLOTS,
+  EDIT_DATASET_SLOT_LABELS,
+  EDIT_DATASET_SLOT_SHORT,
+} from './editDatasetMatching.js';
 import { createThumbSpinner } from './thumbPulseSpinner.js';
 import { computeAllLiveCheckReasonsMap } from './checkGridOverlay.js';
 import { buildCaptionHighlightRegex, onCaptionHighlightChange } from './captionHighlight.js';
@@ -40,9 +46,12 @@ export async function waitForCaptionWrite(path) {
   await pendingCaptionWrites.get(path);
 }
 
+const TRIPLET_SLOT_GAP = 2;
+
 export let columns = 1;
 let containerWidth = 0;
 export let effectiveCellSize = CELL_SIZE;
+export let effectiveCellImageHeight = CELL_SIZE;
 let lastContainerWidth = 0;
 export const visibleCells = new Map();
 let lastRenderStart = -1;
@@ -51,9 +60,9 @@ let rafPending = false;
 
 export function cellBlockHeight() {
   if (!captionMode) {
-    return effectiveCellSize;
+    return effectiveCellImageHeight;
   }
-  return effectiveCellSize + CAPTION_GAP + captionTextHeight;
+  return effectiveCellImageHeight + CAPTION_GAP + captionTextHeight;
 }
 
 function rowStride() {
@@ -83,6 +92,20 @@ export function calcColumns() {
   const G = CELL_GAP;
   const targetCell = Math.min(CELL_SIZE_MAX, Math.max(CELL_SIZE_MIN, CELL_SIZE));
 
+  if (isEditDatasetActive()) {
+    const targetTripletWidth = targetCell * 3 + TRIPLET_SLOT_GAP * 2;
+    let n = Math.max(1, Math.floor(W / (targetTripletWidth + G)));
+    let cw = W / n - G;
+    while (n > 1 && cw <= 120) {
+      n -= 1;
+      cw = W / n - G;
+    }
+    columns = n;
+    effectiveCellSize = Number.isFinite(cw) && cw > 0 ? cw : Math.max(targetTripletWidth * 0.5, 240);
+    effectiveCellImageHeight = Math.max(56, Math.round((effectiveCellSize - TRIPLET_SLOT_GAP * 2) / 3));
+    return;
+  }
+
   let n = Math.max(1, Math.floor(W / (targetCell + G)));
   let S = W / n - G;
   while (n > 1 && S <= 4) {
@@ -91,6 +114,7 @@ export function calcColumns() {
   }
   columns = n;
   effectiveCellSize = Number.isFinite(S) && S > 0 ? S : Math.max(targetCell * 0.5, CELL_SIZE_MIN);
+  effectiveCellImageHeight = effectiveCellSize;
 }
 
 /** Invalidate virtual scroll bookkeeping and reschedule render (preserve thumb DOM); run after calcColumns(). */
@@ -134,7 +158,7 @@ function applyCellSize(el) {
   el.style.height = `${h}px`;
   const imageWrap = el.querySelector('.thumb-cell__image-wrap');
   if (imageWrap) {
-    imageWrap.style.height = `${effectiveCellSize}px`;
+    imageWrap.style.height = `${effectiveCellImageHeight}px`;
   }
   const cap = el.querySelector('.thumb-caption-wrap');
   if (cap) {
@@ -161,6 +185,9 @@ function renderCells() {
 
   for (const [idx, el] of visibleCells) {
     if (!needed.has(idx)) {
+      for (const spin of el.querySelectorAll('.thumb-spinner')) {
+        if (spin._stopPulse) spin._stopPulse();
+      }
       el.remove();
       visibleCells.delete(idx);
     }
@@ -191,42 +218,134 @@ function positionCell(cell, index) {
   cell.style.transform = `translate(${x}px, ${y}px)`;
 }
 
+function updateTripletInfoBar(cell, entry) {
+  const dimsEl = cell.querySelector('.thumb-info-dims');
+  if (!dimsEl) return;
+
+  if (!entry.complete) {
+    const missingNames = entry.missingSlots.map((s) => EDIT_DATASET_SLOT_SHORT[s]);
+    dimsEl.className = 'thumb-info-dims thumb-info-warning';
+    dimsEl.textContent = `\u26a0 Missing ${missingNames.join(', ')}`;
+    dimsEl.title = entry.missingSlots
+      .map((s) => `Missing ${entry.key} in ${EDIT_DATASET_SLOT_LABELS[s]}`)
+      .join('\n');
+    return;
+  }
+
+  const slotDims = EDIT_DATASET_SLOTS.map((slot) => {
+    const p = entry.slots[slot]?.path;
+    return p ? thumbDimsByPath.get(p) : null;
+  });
+
+  if (slotDims.every(Boolean)) {
+    const [d1, d2, d3] = slotDims;
+    const same =
+      d1.width === d2.width && d1.height === d2.height
+      && d1.width === d3.width && d1.height === d3.height;
+    if (same) {
+      dimsEl.className = 'thumb-info-dims';
+      dimsEl.textContent = `${d1.width}\u00d7${d1.height}`;
+    } else {
+      dimsEl.className = 'thumb-info-dims thumb-info-dims--mismatch';
+      dimsEl.textContent = `${d3.width}\u00d7${d3.height} · Diff`;
+    }
+    dimsEl.title = `C1: ${d1.width}\u00d7${d1.height}  |  C2: ${d2.width}\u00d7${d2.height}  |  Target: ${d3.width}\u00d7${d3.height}`;
+  } else {
+    dimsEl.className = 'thumb-info-dims';
+    dimsEl.textContent = '';
+    dimsEl.title = '';
+  }
+}
+
+function createTripletSlotElement(entry, slot, tripletIndex) {
+  const slotEntry = entry.slots[slot];
+  const slotEl = document.createElement('div');
+  slotEl.className = 'triplet-slot';
+  slotEl.dataset.slot = slot;
+
+  const badge = document.createElement('span');
+  badge.className = 'triplet-slot__badge';
+  badge.textContent = EDIT_DATASET_SLOT_SHORT[slot];
+  slotEl.appendChild(badge);
+
+  if (!slotEntry) {
+    slotEl.classList.add('triplet-slot--missing');
+    slotEl.title = `Missing "${entry.key}" in ${EDIT_DATASET_SLOT_LABELS[slot]}`;
+    slotEl.innerHTML += `
+      <svg class="triplet-slot__missing-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <span class="triplet-slot__missing-title">Missing</span>
+      <span class="triplet-slot__missing-sub">${EDIT_DATASET_SLOT_LABELS[slot]}</span>
+    `;
+    return slotEl;
+  }
+
+  slotEl.dataset.path = slotEntry.path;
+  slotEl.title = `${EDIT_DATASET_SLOT_LABELS[slot]}: ${slotEntry.filename}`;
+  slotEl.classList.add('triplet-slot--loading');
+  slotEl.appendChild(createThumbSpinner());
+
+  const cachedThumb = thumbPathsByPath.get(slotEntry.path);
+  if (cachedThumb !== undefined) {
+    loadTripletSlotThumb(slotEl, slotEntry.path, cachedThumb, null, tripletIndex);
+  }
+
+  return slotEl;
+}
+
 function createCell(index) {
   const entry = entries[index];
+  const isTriplet = Boolean(entry.isTriplet);
   const filePath = entry.path;
   const cell = document.createElement('div');
-  cell.className = 'thumb-cell thumb-cell--loading';
+  cell.className = isTriplet
+    ? `thumb-cell thumb-cell--triplet${entry.complete ? '' : ' thumb-cell--triplet-incomplete'}`
+    : 'thumb-cell thumb-cell--loading';
   cell.style.position = 'absolute';
   cell.dataset.index = String(index);
   applyCellSize(cell);
 
   const imageWrap = document.createElement('div');
-  imageWrap.className = 'thumb-cell__image-wrap';
+  imageWrap.className = isTriplet
+    ? 'thumb-cell__image-wrap thumb-cell__image-wrap--triplet'
+    : 'thumb-cell__image-wrap';
   imageWrap.style.width = '100%';
-  imageWrap.style.height = `${effectiveCellSize}px`;
+  imageWrap.style.height = `${effectiveCellImageHeight}px`;
 
   const infoBar = document.createElement('div');
   infoBar.className = 'thumb-info';
 
   const nameEl = document.createElement('span');
   nameEl.className = 'thumb-info-name';
-  nameEl.textContent = entry.filename.replace(/\.[^.]+$/, '');
+  nameEl.textContent = isTriplet ? entry.key : entry.filename.replace(/\.[^.]+$/, '');
   infoBar.appendChild(nameEl);
 
   const dimsEl = document.createElement('span');
   dimsEl.className = 'thumb-info-dims';
-  const dims = thumbDims.get(index);
-  if (dims) dimsEl.textContent = `${dims.width}\u00d7${dims.height}`;
+  if (!isTriplet) {
+    const dims = thumbDims.get(index);
+    if (dims) dimsEl.textContent = `${dims.width}\u00d7${dims.height}`;
+  }
   infoBar.appendChild(dimsEl);
 
-  const bookmarkBtn = document.createElement('button');
-  bookmarkBtn.className = 'thumb-bookmark-btn';
-  bookmarkBtn.setAttribute('aria-label', 'Toggle bookmark');
-  bookmarkBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
-  imageWrap.appendChild(bookmarkBtn);
+  if (isTriplet) {
+    for (const slot of EDIT_DATASET_SLOTS) {
+      imageWrap.appendChild(createTripletSlotElement(entry, slot, index));
+    }
+    imageWrap.appendChild(infoBar);
+  } else {
+    const bookmarkBtn = document.createElement('button');
+    bookmarkBtn.className = 'thumb-bookmark-btn';
+    bookmarkBtn.setAttribute('aria-label', 'Toggle bookmark');
+    bookmarkBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
+    imageWrap.appendChild(bookmarkBtn);
 
-  imageWrap.appendChild(infoBar);
-  imageWrap.appendChild(createThumbSpinner());
+    imageWrap.appendChild(infoBar);
+    imageWrap.appendChild(createThumbSpinner());
+  }
 
   const captionWrap = document.createElement('div');
   captionWrap.className = 'thumb-caption-wrap';
@@ -304,9 +423,13 @@ function createCell(index) {
   cell.appendChild(imageWrap);
   cell.appendChild(captionWrap);
 
-  const thumbPath = thumbPaths.get(index);
-  if (thumbPath) {
-    loadThumbIntoCell(cell, thumbPath, index);
+  if (isTriplet) {
+    updateTripletInfoBar(cell, entry);
+  } else {
+    const thumbPath = thumbPaths.get(index);
+    if (thumbPath) {
+      loadThumbIntoCell(cell, thumbPath, index);
+    }
   }
 
   syncCellSelectStyle(cell);
@@ -411,6 +534,56 @@ export function refreshVisibleVerifyFlags() {
 }
 
 let thumbLoadVersion = 0;
+
+export function loadTripletSlotThumb(slotOrCell, sourcePath, thumbPath, slotName, tripletIndex) {
+  const cell = slotOrCell.classList?.contains('thumb-cell')
+    ? slotOrCell
+    : slotOrCell.closest?.('.thumb-cell');
+  const slotEl = slotOrCell.classList?.contains('triplet-slot')
+    ? slotOrCell
+    : cell?.querySelector(`.triplet-slot[data-slot="${slotName}"]`);
+  if (!slotEl) return;
+
+  slotEl.classList.remove('triplet-slot--loading');
+  slotEl.classList.remove('triplet-slot--error');
+  const spin = slotEl.querySelector('.thumb-spinner');
+  if (spin?._stopPulse) spin._stopPulse();
+  spin?.remove();
+
+  for (const previous of slotEl.querySelectorAll('img')) {
+    previous.onload = null;
+    previous.onerror = null;
+    previous.remove();
+  }
+
+  if (!thumbPath) {
+    slotEl.classList.add('triplet-slot--error');
+    return;
+  }
+
+  const img = document.createElement('img');
+  img.draggable = false;
+  const src = `${convertFileSrc(thumbPath)}?v=${Date.now()}-${++thumbLoadVersion}`;
+  img.onload = () => {
+    img.classList.add('loaded');
+    const dims = thumbDimsByPath.get(sourcePath);
+    const slotKey = slotEl.dataset.slot;
+    const entry = entries[tripletIndex];
+    const slotEntry = entry?.slots?.[slotKey];
+    if (dims && slotEntry) {
+      slotEl.title = `${EDIT_DATASET_SLOT_LABELS[slotKey]}: ${slotEntry.filename} (${dims.width}\u00d7${dims.height})`;
+    }
+    if (cell && entry?.isTriplet) {
+      updateTripletInfoBar(cell, entry);
+    }
+  };
+  img.onerror = () => {
+    img.remove();
+    slotEl.classList.add('triplet-slot--error');
+  };
+  img.src = src;
+  slotEl.insertBefore(img, slotEl.firstChild);
+}
 
 export function loadThumbIntoCell(cell, thumbPath, index) {
   cell.classList.remove('thumb-cell--loading');

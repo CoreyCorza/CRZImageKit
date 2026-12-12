@@ -35,7 +35,21 @@
         <div class="toolbar-count" id="image-count"></div>
       </div>
     </div>
-    <div class="header-right" id="header-right"></div>
+    <div class="header-right" id="header-right">
+      <div class="btn-group edit-dataset-group" id="edit-dataset-group">
+        <button type="button" id="btn-edit-dataset-toggle" class="toolbar-btn edit-dataset-toggle" aria-pressed="false" data-tooltip="Toggle 3-image Edit Dataset gallery">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="4" width="19" height="16" rx="2"/>
+            <line x1="9" y1="4" x2="9" y2="20"/>
+            <line x1="15" y1="4" x2="15" y2="20"/>
+          </svg>
+          <span>Edit Dataset</span>
+        </button>
+        <button type="button" id="btn-edit-dataset-menu" class="toolbar-btn edit-dataset-caret" aria-label="Edit Dataset folders" aria-haspopup="dialog" aria-expanded="false" aria-controls="edit-dataset-panel" data-tooltip="Configure Edit Dataset folders">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </div>
+    </div>
     <div class="progress-bar" id="progress-bar"></div>
   </div>
 
@@ -242,6 +256,72 @@
 
   <div class="popover" id="stats-popover"></div>
   <div class="popover" id="settings-popover"></div>
+  <div class="edit-dataset-panel" id="edit-dataset-panel" role="dialog" aria-label="Edit Dataset folders" hidden>
+    <div class="edit-dataset-panel__header">
+      <span class="edit-dataset-panel__title">Edit Dataset Folders</span>
+      <span class="edit-dataset-panel__status" id="edit-dataset-panel-status">0 / 3</span>
+    </div>
+    <div class="edit-dataset-panel__hint" id="edit-dataset-panel-hint" hidden></div>
+    <div class="edit-dataset-panel__slots">
+      <div class="edit-dataset-slot-row" data-slot="control1">
+        <div class="edit-dataset-slot-row__head">
+          <div class="edit-dataset-slot-row__label">
+            <span class="edit-dataset-slot-tag edit-dataset-slot-tag--c1">C1</span>
+            <span>Control 1</span>
+          </div>
+          <label class="edit-dataset-suffix-wrap" title="Optional filename suffix to strip when matching (e.g. _1)">
+            <span>Suffix</span>
+            <input type="text" class="edit-dataset-suffix-input" id="edit-dataset-suffix-control1" data-slot="control1" placeholder="none" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <div class="edit-dataset-slot-row__controls">
+          <input type="text" class="edit-dataset-path-input" id="edit-dataset-path-control1" data-slot="control1" placeholder="Select or paste Control 1 folder…" autocomplete="off" spellcheck="false">
+          <button type="button" class="edit-dataset-browse-btn" data-slot="control1">Browse</button>
+          <button type="button" class="edit-dataset-clear-btn" data-slot="control1" aria-label="Clear Control 1 folder" title="Clear folder">&times;</button>
+        </div>
+      </div>
+
+      <div class="edit-dataset-slot-row" data-slot="control2">
+        <div class="edit-dataset-slot-row__head">
+          <div class="edit-dataset-slot-row__label">
+            <span class="edit-dataset-slot-tag edit-dataset-slot-tag--c2">C2</span>
+            <span>Control 2</span>
+          </div>
+          <label class="edit-dataset-suffix-wrap" title="Optional filename suffix to strip when matching (e.g. _1 for Fizgig)">
+            <span>Suffix</span>
+            <input type="text" class="edit-dataset-suffix-input" id="edit-dataset-suffix-control2" data-slot="control2" placeholder="e.g. _1" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <div class="edit-dataset-slot-row__controls">
+          <input type="text" class="edit-dataset-path-input" id="edit-dataset-path-control2" data-slot="control2" placeholder="Select or paste Control 2 folder…" autocomplete="off" spellcheck="false">
+          <button type="button" class="edit-dataset-browse-btn" data-slot="control2">Browse</button>
+          <button type="button" class="edit-dataset-clear-btn" data-slot="control2" aria-label="Clear Control 2 folder" title="Clear folder">&times;</button>
+        </div>
+      </div>
+
+      <div class="edit-dataset-slot-row" data-slot="target">
+        <div class="edit-dataset-slot-row__head">
+          <div class="edit-dataset-slot-row__label">
+            <span class="edit-dataset-slot-tag edit-dataset-slot-tag--target">T</span>
+            <span>Target</span>
+          </div>
+          <label class="edit-dataset-suffix-wrap" title="Optional filename suffix to strip when matching">
+            <span>Suffix</span>
+            <input type="text" class="edit-dataset-suffix-input" id="edit-dataset-suffix-target" data-slot="target" placeholder="none" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <div class="edit-dataset-slot-row__controls">
+          <input type="text" class="edit-dataset-path-input" id="edit-dataset-path-target" data-slot="target" placeholder="Select or paste Target folder…" autocomplete="off" spellcheck="false">
+          <button type="button" class="edit-dataset-browse-btn" data-slot="target">Browse</button>
+          <button type="button" class="edit-dataset-clear-btn" data-slot="target" aria-label="Clear Target folder" title="Clear folder">&times;</button>
+        </div>
+      </div>
+    </div>
+    <div class="edit-dataset-panel__footer">
+      <span class="edit-dataset-panel__summary" id="edit-dataset-panel-summary">Matches by filename stem (e.g. 001)</span>
+      <button type="button" class="edit-dataset-panel__clear-all" id="btn-edit-dataset-clear-all">Clear all</button>
+    </div>
+  </div>
   <div class="popover shortcuts-popover" id="shortcuts-popover" role="tooltip">
     <div class="shortcuts-title">Keyboard shortcuts</div>
     <div class="shortcuts-group">Gallery</div>

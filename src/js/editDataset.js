@@ -1,0 +1,335 @@
+import { open } from '@tauri-apps/plugin-dialog';
+import {
+  currentFolder,
+  editDatasetEnabled,
+  editDatasetFolders,
+  editDatasetSuffixes,
+  areEditDatasetFoldersReady,
+  isEditDatasetActive,
+  setEditDatasetEnabled,
+  setEditDatasetFolder,
+  setEditDatasetSuffix,
+  clearEditDatasetFolders,
+} from './state.js';
+import { EDIT_DATASET_SLOTS } from './editDatasetMatching.js';
+import { loadEditDataset, exitEditDatasetMode } from './folder.js';
+
+function parentDir(path) {
+  if (!path) return undefined;
+  const trimmed = path.replace(/[\\/]+$/, '');
+  const idx = Math.max(trimmed.lastIndexOf('\\'), trimmed.lastIndexOf('/'));
+  return idx > 0 ? trimmed.slice(0, idx) : undefined;
+}
+
+function cleanPastedPath(raw) {
+  return String(raw || '')
+    .replace(/[\r\n]+/g, '')
+    .trim()
+    .replace(/^["']+|["']+$/g, '')
+    .trim();
+}
+
+export function initEditDataset() {
+  const group = document.getElementById('edit-dataset-group');
+  const toggleBtn = document.getElementById('btn-edit-dataset-toggle');
+  const menuBtn = document.getElementById('btn-edit-dataset-menu');
+  const panel = document.getElementById('edit-dataset-panel');
+  const statusEl = document.getElementById('edit-dataset-panel-status');
+  const hintEl = document.getElementById('edit-dataset-panel-hint');
+  const summaryEl = document.getElementById('edit-dataset-panel-summary');
+  const clearAllBtn = document.getElementById('btn-edit-dataset-clear-all');
+
+  if (!group || !toggleBtn || !menuBtn || !panel) return;
+
+  let wasActive = false;
+  let pickingFolder = false;
+  let lastError = null;
+  let lastStats = null;
+
+  function positionPanel() {
+    if (panel.hidden) return;
+    const rect = group.getBoundingClientRect();
+    const gap = 6;
+    const edge = 8;
+    const width = panel.offsetWidth || 410;
+    const left = Math.max(edge, Math.min(rect.right - width, window.innerWidth - width - edge));
+    const top = Math.min(rect.bottom + gap, Math.max(edge, window.innerHeight - panel.offsetHeight - edge));
+    panel.style.left = `${left}px`;
+    panel.style.top = `${top}px`;
+  }
+
+  function openPanel() {
+    if (!panel.hidden) return;
+    panel.hidden = false;
+    menuBtn.setAttribute('aria-expanded', 'true');
+    syncUI();
+    positionPanel();
+  }
+
+  function closePanel({ restoreFocus = false } = {}) {
+    if (panel.hidden) return;
+    panel.hidden = true;
+    menuBtn.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) menuBtn.focus();
+  }
+
+  function filledCount() {
+    let count = 0;
+    for (const slot of EDIT_DATASET_SLOTS) {
+      if (editDatasetFolders[slot]?.trim()) count += 1;
+    }
+    return count;
+  }
+
+  function syncUI() {
+    const count = filledCount();
+    const ready = areEditDatasetFoldersReady();
+    const active = isEditDatasetActive();
+    const pending = editDatasetEnabled && !ready;
+
+    toggleBtn.classList.toggle('active', active);
+    toggleBtn.classList.toggle('pending', pending);
+    toggleBtn.setAttribute('aria-pressed', editDatasetEnabled ? 'true' : 'false');
+
+    if (statusEl) {
+      statusEl.textContent = ready ? '3 / 3 ready' : `${count} / 3`;
+      statusEl.classList.toggle('ready', ready);
+    }
+
+    if (hintEl) {
+      if (lastError) {
+        hintEl.hidden = false;
+        hintEl.classList.add('error');
+        hintEl.textContent = lastError;
+      } else if (pending) {
+        hintEl.hidden = false;
+        hintEl.classList.remove('error');
+        hintEl.textContent = 'Select all 3 folders (Control 1, Control 2, Target) to switch the gallery to 3-image triplets.';
+      } else {
+        hintEl.hidden = true;
+        hintEl.classList.remove('error');
+        hintEl.textContent = '';
+      }
+    }
+
+    for (const slot of EDIT_DATASET_SLOTS) {
+      const pathVal = editDatasetFolders[slot] || '';
+      const suffixVal = editDatasetSuffixes[slot] || '';
+      const row = panel.querySelector(`.edit-dataset-slot-row[data-slot="${slot}"]`);
+      const pathInput = panel.querySelector(`.edit-dataset-path-input[data-slot="${slot}"]`);
+      const suffixInput = panel.querySelector(`.edit-dataset-suffix-input[data-slot="${slot}"]`);
+      const clearBtn = panel.querySelector(`.edit-dataset-clear-btn[data-slot="${slot}"]`);
+
+      if (row) row.classList.toggle('missing-highlight', pending && !pathVal);
+      if (pathInput && document.activeElement !== pathInput) {
+        pathInput.value = pathVal;
+        pathInput.title = pathVal;
+      }
+      if (suffixInput && document.activeElement !== suffixInput) {
+        suffixInput.value = suffixVal;
+      }
+      if (clearBtn) clearBtn.disabled = !pathVal;
+    }
+
+    if (clearAllBtn) {
+      clearAllBtn.disabled = count === 0;
+    }
+
+    if (summaryEl) {
+      if (active && lastStats) {
+        const { total, incomplete } = lastStats;
+        const base = `${total} ${total === 1 ? 'triplet' : 'triplets'}`;
+        summaryEl.textContent = incomplete > 0
+          ? `${base} \u00b7 ${incomplete} with missing image`
+          : `${base} \u00b7 all complete`;
+        summaryEl.classList.toggle('has-warning', incomplete > 0);
+      } else if (ready && !editDatasetEnabled) {
+        summaryEl.textContent = 'Ready \u2014 click Edit Dataset to view triplets';
+        summaryEl.classList.remove('has-warning');
+      } else {
+        summaryEl.textContent = 'Matches by filename stem (e.g. 001)';
+        summaryEl.classList.remove('has-warning');
+      }
+    }
+
+    if (!panel.hidden) positionPanel();
+  }
+
+  async function applyModeChange({ forceReload = false } = {}) {
+    const active = isEditDatasetActive();
+    syncUI();
+
+    if (active) {
+      if (!wasActive || forceReload) {
+        wasActive = true;
+        lastError = null;
+        lastStats = null;
+        await loadEditDataset();
+      }
+    } else if (wasActive) {
+      wasActive = false;
+      lastError = null;
+      lastStats = null;
+      await exitEditDatasetMode();
+      syncUI();
+    }
+  }
+
+  function defaultBrowsePath(slot) {
+    if (editDatasetFolders[slot]) return editDatasetFolders[slot];
+    for (const other of EDIT_DATASET_SLOTS) {
+      if (editDatasetFolders[other]) {
+        return parentDir(editDatasetFolders[other]) || editDatasetFolders[other];
+      }
+    }
+    return parentDir(currentFolder) || currentFolder || undefined;
+  }
+
+  toggleBtn.addEventListener('click', async () => {
+    lastError = null;
+    const next = !editDatasetEnabled;
+    setEditDatasetEnabled(next);
+
+    if (next && !areEditDatasetFoldersReady()) {
+      syncUI();
+      openPanel();
+      return;
+    }
+
+    if (next && areEditDatasetFoldersReady()) {
+      closePanel();
+    }
+
+    await applyModeChange();
+  });
+
+  menuBtn.addEventListener('click', () => {
+    if (panel.hidden) openPanel();
+    else closePanel();
+  });
+
+  for (const browseBtn of panel.querySelectorAll('.edit-dataset-browse-btn')) {
+    browseBtn.addEventListener('click', async () => {
+      const slot = browseBtn.dataset.slot;
+      if (!slot || pickingFolder) return;
+      pickingFolder = true;
+      try {
+        const selected = await open({
+          directory: true,
+          multiple: false,
+          defaultPath: defaultBrowsePath(slot),
+        });
+        if (selected && typeof selected === 'string') {
+          lastError = null;
+          setEditDatasetFolder(slot, selected);
+          await applyModeChange({ forceReload: true });
+        }
+      } finally {
+        pickingFolder = false;
+      }
+    });
+  }
+
+  for (const clearBtn of panel.querySelectorAll('.edit-dataset-clear-btn')) {
+    clearBtn.addEventListener('click', async () => {
+      const slot = clearBtn.dataset.slot;
+      if (!slot) return;
+      lastError = null;
+      setEditDatasetFolder(slot, '');
+      await applyModeChange();
+    });
+  }
+
+  for (const pathInput of panel.querySelectorAll('.edit-dataset-path-input')) {
+    const slot = pathInput.dataset.slot;
+    const commit = async () => {
+      const cleaned = cleanPastedPath(pathInput.value);
+      if (cleaned === editDatasetFolders[slot]) {
+        pathInput.value = cleaned;
+        return;
+      }
+      lastError = null;
+      setEditDatasetFolder(slot, cleaned);
+      await applyModeChange({ forceReload: true });
+    };
+    pathInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        pathInput.blur();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        pathInput.value = editDatasetFolders[slot] || '';
+        pathInput.blur();
+      }
+    });
+    pathInput.addEventListener('blur', () => {
+      commit().catch((err) => console.error('editDataset commit path', err));
+    });
+  }
+
+  for (const suffixInput of panel.querySelectorAll('.edit-dataset-suffix-input')) {
+    const slot = suffixInput.dataset.slot;
+    const commit = async () => {
+      const cleaned = suffixInput.value.trim();
+      if (cleaned === editDatasetSuffixes[slot]) return;
+      setEditDatasetSuffix(slot, cleaned);
+      if (isEditDatasetActive()) {
+        await applyModeChange({ forceReload: true });
+      } else {
+        syncUI();
+      }
+    };
+    suffixInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        suffixInput.blur();
+      }
+    });
+    suffixInput.addEventListener('blur', () => {
+      commit().catch((err) => console.error('editDataset commit suffix', err));
+    });
+  }
+
+  clearAllBtn?.addEventListener('click', async () => {
+    lastError = null;
+    clearEditDatasetFolders();
+    await applyModeChange();
+  });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (pickingFolder || panel.hidden) return;
+    if (!panel.contains(e.target) && !group.contains(e.target)) {
+      closePanel();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !panel.hidden) {
+      e.preventDefault();
+      closePanel({ restoreFocus: true });
+    }
+  });
+
+  window.addEventListener('resize', positionPanel);
+
+  window.addEventListener('edit-dataset-state-changed', () => {
+    wasActive = isEditDatasetActive();
+    lastError = null;
+    lastStats = null;
+    syncUI();
+  });
+
+  window.addEventListener('edit-dataset-loaded', (e) => {
+    lastStats = e.detail?.stats || null;
+    lastError = e.detail?.error || null;
+    syncUI();
+  });
+
+  syncUI();
+
+  // If Edit Dataset was left active with all 3 folders configured from the last session, load it.
+  if (isEditDatasetActive()) {
+    wasActive = true;
+    loadEditDataset().catch((err) => console.error('loadEditDataset init', err));
+  }
+}

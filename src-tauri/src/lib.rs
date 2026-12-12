@@ -135,6 +135,14 @@ struct ScanResult {
     scan_id: u64,
 }
 
+#[derive(Debug, Clone, Serialize)]
+struct EditDatasetScanResult {
+    control1: Vec<ImageEntry>,
+    control2: Vec<ImageEntry>,
+    target: Vec<ImageEntry>,
+    scan_id: u64,
+}
+
 #[derive(Clone, Serialize)]
 struct CaptionResult {
     request_id: u32,
@@ -266,6 +274,32 @@ fn scan_folder(folder: String) -> Result<ScanResult, String> {
     let scan_id = SCAN_ID.fetch_add(1, Ordering::SeqCst) + 1;
     CANCEL_FLAG.store(false, Ordering::SeqCst);
     Ok(ScanResult { entries: collect_images(&folder), scan_id })
+}
+
+#[tauri::command]
+fn scan_edit_dataset_folders(
+    control1: String,
+    control2: String,
+    target: String,
+) -> Result<EditDatasetScanResult, String> {
+    for (label, folder) in [
+        ("Control 1", control1.as_str()),
+        ("Control 2", control2.as_str()),
+        ("Target", target.as_str()),
+    ] {
+        let path = Path::new(folder);
+        if folder.trim().is_empty() || !path.is_dir() {
+            return Err(format!("{} folder does not exist: {}", label, folder));
+        }
+    }
+    let scan_id = SCAN_ID.fetch_add(1, Ordering::SeqCst) + 1;
+    CANCEL_FLAG.store(false, Ordering::SeqCst);
+    Ok(EditDatasetScanResult {
+        control1: collect_images(&control1),
+        control2: collect_images(&control2),
+        target: collect_images(&target),
+        scan_id,
+    })
 }
 
 // Explicit handshake: the frontend installs entries and scan ID before starting work.
@@ -1379,6 +1413,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             scan_folder,
+            scan_edit_dataset_folders,
             start_thumbnails,
             rethumb,
             rescan_entries_only,

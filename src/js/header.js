@@ -3,6 +3,8 @@ import {
   setCaptionMode, captionMode,
   btnCaption,
   gridContainer,
+  isEditDatasetActive,
+  editDatasetIncompleteCount,
 } from './state.js';
 import { relayoutAfterCaptionModeToggle, syncVisibleCaptionInputsFromState } from './grid.js';
 import { loadSidecarCaptionsForCurrentFolder } from './folder.js';
@@ -42,6 +44,30 @@ function formatBytes(bytes) {
 export function buildStatsContent(popoverEl) {
   if (entries.length === 0) {
     popoverEl.innerHTML = '<div class="popover-row"><span class="popover-row-label">No images loaded</span></div>';
+    return;
+  }
+
+  if (isEditDatasetActive()) {
+    let totalBytes = 0;
+    let totalImages = 0;
+    let missingSlots = 0;
+    for (const e of entries) {
+      totalBytes += e.size_bytes || 0;
+      if (e.slots) {
+        for (const s of ['control1', 'control2', 'target']) {
+          if (e.slots[s]) totalImages += 1;
+          else missingSlots += 1;
+        }
+      }
+    }
+    const complete = entries.length - editDatasetIncompleteCount;
+    let html = '<div class="popover-title">Edit Dataset Stats</div>';
+    html += '<div class="popover-row"><span class="popover-row-label">Triplets</span><span class="popover-row-value">' + entries.length.toLocaleString() + '</span></div>';
+    html += '<div class="popover-row"><span class="popover-row-label">Complete</span><span class="popover-row-value">' + complete.toLocaleString() + '</span></div>';
+    html += '<div class="popover-row"><span class="popover-row-label">Missing images</span><span class="popover-row-value">' + missingSlots.toLocaleString() + '</span></div>';
+    html += '<div class="popover-row"><span class="popover-row-label">Total files</span><span class="popover-row-value">' + totalImages.toLocaleString() + '</span></div>';
+    html += '<div class="popover-row"><span class="popover-row-label">Total size</span><span class="popover-row-value">' + formatBytes(totalBytes) + '</span></div>';
+    popoverEl.innerHTML = html;
     return;
   }
 

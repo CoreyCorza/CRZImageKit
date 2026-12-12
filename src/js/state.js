@@ -1,12 +1,22 @@
 export let entries = [];
 export const thumbPaths = new Map();
 export const thumbDims = new Map();
+export const thumbPathsByPath = new Map();
+export const thumbDimsByPath = new Map();
+export const tripletSlotIndexByPath = new Map();
+export const editDatasetLoadedPaths = new Set();
+export let editDatasetTotalImages = 0;
+export let editDatasetIncompleteCount = 0;
 export let currentScanId = 0;
 export let currentFolder = null;
+export let lastSingleFolder = null;
 
 export function setEntries(v) { entries = v; }
 export function setCurrentScanId(v) { currentScanId = v; }
 export function setCurrentFolder(v) { currentFolder = v; }
+export function setLastSingleFolder(v) { lastSingleFolder = v; }
+export function setEditDatasetTotalImages(v) { editDatasetTotalImages = v; }
+export function setEditDatasetIncompleteCount(v) { editDatasetIncompleteCount = v; }
 
 export const CELL_GAP = 6;
 export const CELL_SIZE_MIN = 80;
@@ -68,6 +78,53 @@ export let captionTextHeight = clampCaptionTextHeight(
 export let captionFontSize = clampCaptionFontSize(Number(saved.captionFontSize));
 export let pinnedPreviewPalette = saved.pinnedPreviewPalette ?? false;
 export let moveToRoot = typeof saved.moveToRoot === 'string' ? saved.moveToRoot : '';
+export let editDatasetEnabled = saved.editDatasetEnabled ?? false;
+export const editDatasetFolders = {
+  control1: typeof saved.editDatasetFolders?.control1 === 'string' ? saved.editDatasetFolders.control1 : '',
+  control2: typeof saved.editDatasetFolders?.control2 === 'string' ? saved.editDatasetFolders.control2 : '',
+  target: typeof saved.editDatasetFolders?.target === 'string' ? saved.editDatasetFolders.target : '',
+};
+export const editDatasetSuffixes = {
+  control1: typeof saved.editDatasetSuffixes?.control1 === 'string' ? saved.editDatasetSuffixes.control1 : '',
+  control2: typeof saved.editDatasetSuffixes?.control2 === 'string' ? saved.editDatasetSuffixes.control2 : '',
+  target: typeof saved.editDatasetSuffixes?.target === 'string' ? saved.editDatasetSuffixes.target : '',
+};
+
+export function areEditDatasetFoldersReady() {
+  return Boolean(
+    editDatasetFolders.control1.trim()
+    && editDatasetFolders.control2.trim()
+    && editDatasetFolders.target.trim()
+  );
+}
+
+export function isEditDatasetActive() {
+  return editDatasetEnabled && areEditDatasetFoldersReady();
+}
+
+export function setEditDatasetEnabled(v) {
+  editDatasetEnabled = !!v;
+  saveSettings();
+}
+
+export function setEditDatasetFolder(slot, value) {
+  if (!(slot in editDatasetFolders)) return;
+  editDatasetFolders[slot] = typeof value === 'string' ? value.trim() : '';
+  saveSettings();
+}
+
+export function setEditDatasetSuffix(slot, value) {
+  if (!(slot in editDatasetSuffixes)) return;
+  editDatasetSuffixes[slot] = typeof value === 'string' ? value.trim() : '';
+  saveSettings();
+}
+
+export function clearEditDatasetFolders() {
+  editDatasetFolders.control1 = '';
+  editDatasetFolders.control2 = '';
+  editDatasetFolders.target = '';
+  saveSettings();
+}
 
 export function setCellSize(v) { CELL_SIZE = v; }
 export function setHighResThumbs(v) { highResThumbs = v; }
@@ -141,6 +198,9 @@ export function saveSettings() {
     captionFontSize,
     pinnedPreviewPalette,
     moveToRoot,
+    editDatasetEnabled,
+    editDatasetFolders: { ...editDatasetFolders },
+    editDatasetSuffixes: { ...editDatasetSuffixes },
   }));
 }
 

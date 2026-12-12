@@ -21,6 +21,7 @@ import { initContextMenu } from './js/contextMenu.js';
 import { initToolpanel } from './js/toolpanel.js';
 // import { initCaptionReminder } from './js/captionReminder.js';
 import { initDatasetFolderMenu } from './js/datasetFolderMenu.js';
+import { initEditDataset } from './js/editDataset.js';
 
 const appWindow = getCurrentWindow();
 
@@ -47,6 +48,7 @@ async function init() {
   btnMenu.addEventListener('click', toggleSidePanel);
   document.getElementById('btn-open').addEventListener('click', openFolder);
   initDatasetFolderMenu();
+  initEditDataset();
   initFolderPathEdit();
   btnRefresh.addEventListener('click', () => refreshFolder());
   document.getElementById('btn-rebuild-thumbnails').addEventListener('click', rebuildThumbnails);

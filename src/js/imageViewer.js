@@ -9,6 +9,7 @@ import { runDeleteForPaths } from './contextMenu.js';
 let root;
 let img;
 let currentIndex = -1;
+let currentTripletSlot = null;
 let boundKey = null;
 let boundWheel = null;
 let counterEl = null;
@@ -91,11 +92,13 @@ function scrollGridToIndex(index) {
 function showImage(index) {
   if (index < 0 || index >= entries.length) return;
   const entry = entries[index];
-  if (!entry?.path) return;
+  const slotEntry = entry?.isTriplet && currentTripletSlot ? entry.slots?.[currentTripletSlot] : null;
+  const displayPath = slotEntry?.path || entry?.path;
+  if (!displayPath) return;
   flushCaption(); // save edits for the image we're leaving
   currentIndex = index;
-  img.alt = entry.filename || '';
-  img.src = viewerSrc(entry.path);
+  img.alt = slotEntry?.filename || entry.filename || '';
+  img.src = viewerSrc(displayPath);
   loadCaptionForCurrent();
   updateCounter();
   scrollGridToIndex(index);
@@ -171,6 +174,7 @@ function closeImageViewer() {
   img.removeAttribute('src');
   img.alt = '';
   currentIndex = -1;
+  currentTripletSlot = null;
   captionEditPath = null;
   if (captionInput) captionInput.value = '';
   setCaptionStatus('');
@@ -485,6 +489,8 @@ export function initImageViewer() {
     const index = +cell.dataset.index;
     if (Number.isNaN(index)) return;
     if (!entries[index]?.path) return;
+    const slotEl = e.target.closest('.triplet-slot');
+    currentTripletSlot = slotEl?.dataset?.slot || null;
     e.preventDefault();
     e.stopPropagation();
     openImageViewer(index);

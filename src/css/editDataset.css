@@ -1,0 +1,530 @@
+/* ── Topbar Edit Dataset split toggle + dropdown arrow ── */
+
+.edit-dataset-group {
+  display: inline-flex;
+  align-items: center;
+  height: var(--toolbar-height);
+  padding: 0 4px;
+  background: var(--bg-panel-bg);
+  border: 1px solid var(--bg-panel-border);
+  border-radius: 10px;
+}
+
+.edit-dataset-toggle {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right: none;
+  padding: 0 10px;
+  gap: 6px;
+}
+
+.edit-dataset-caret {
+  width: 24px;
+  padding: 0;
+  justify-content: center;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.edit-dataset-caret svg {
+  transition: transform 0.18s ease, opacity var(--hover-transition);
+}
+
+.edit-dataset-caret[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.edit-dataset-caret[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+  opacity: 0.95;
+}
+
+.edit-dataset-toggle.active {
+  background: rgba(115, 99, 255, 0.24);
+  border-color: rgba(115, 99, 255, 0.55);
+  color: #f4f3ff;
+}
+
+.edit-dataset-toggle.active svg {
+  opacity: 1;
+  color: #b5acff;
+}
+
+.edit-dataset-toggle.active:hover {
+  background: rgba(115, 99, 255, 0.32);
+}
+
+.edit-dataset-toggle.active + .edit-dataset-caret {
+  background: rgba(115, 99, 255, 0.18);
+  border-color: rgba(115, 99, 255, 0.55);
+  border-left-color: rgba(115, 99, 255, 0.35);
+}
+
+.edit-dataset-toggle.active + .edit-dataset-caret:hover {
+  background: rgba(115, 99, 255, 0.28);
+}
+
+.edit-dataset-toggle.pending {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.edit-dataset-toggle.pending svg {
+  opacity: 0.95;
+  color: #fbbf24;
+}
+
+.edit-dataset-toggle.pending + .edit-dataset-caret {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.45);
+  border-left-color: rgba(245, 158, 11, 0.3);
+}
+
+/* ── Edit Dataset dropdown panel ── */
+
+.edit-dataset-panel[hidden] {
+  display: none;
+}
+
+.edit-dataset-panel {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  width: min(410px, calc(100vw - 16px));
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(22, 22, 24, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.edit-dataset-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.edit-dataset-panel__title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.01em;
+}
+
+.edit-dataset-panel__status {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-dim);
+}
+
+.edit-dataset-panel__status.ready {
+  background: rgba(74, 222, 128, 0.15);
+  color: #86efac;
+}
+
+.edit-dataset-panel__hint {
+  font-size: 11px;
+  line-height: 1.35;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  color: #fde68a;
+}
+
+.edit-dataset-panel__hint.error {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.38);
+  color: #fecaca;
+}
+
+.edit-dataset-panel__slots {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.edit-dataset-slot-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.edit-dataset-slot-row.missing-highlight {
+  border-color: rgba(245, 158, 11, 0.42);
+}
+
+.edit-dataset-slot-row__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.edit-dataset-slot-row__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.edit-dataset-slot-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.edit-dataset-slot-tag--c1 {
+  background: rgba(96, 165, 250, 0.18);
+  color: #93c5fd;
+}
+
+.edit-dataset-slot-tag--c2 {
+  background: rgba(45, 212, 191, 0.18);
+  color: #5eead4;
+}
+
+.edit-dataset-slot-tag--target {
+  background: rgba(167, 139, 250, 0.22);
+  color: #c4b5fd;
+}
+
+.edit-dataset-suffix-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.edit-dataset-suffix-input {
+  width: 58px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.34);
+  color: var(--text);
+  font: inherit;
+  font-size: 10px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.edit-dataset-suffix-input:focus {
+  border-color: var(--panel-widget-focus-border);
+  box-shadow: 0 0 0 2px var(--panel-widget-focus-ring);
+}
+
+.edit-dataset-suffix-input::placeholder {
+  color: rgba(161, 161, 170, 0.5);
+}
+
+.edit-dataset-slot-row__controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.edit-dataset-path-input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.34);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.edit-dataset-path-input:focus {
+  border-color: var(--panel-widget-focus-border);
+  box-shadow: 0 0 0 2px var(--panel-widget-focus-ring);
+}
+
+.edit-dataset-path-input::placeholder {
+  color: rgba(161, 161, 170, 0.5);
+}
+
+.edit-dataset-browse-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--hover-transition);
+}
+
+.edit-dataset-browse-btn:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.edit-dataset-clear-btn {
+  width: 24px;
+  height: 26px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--hover-transition), color var(--hover-transition);
+}
+
+.edit-dataset-clear-btn:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+
+.edit-dataset-clear-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.edit-dataset-panel__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.edit-dataset-panel__summary {
+  font-size: 11px;
+  color: var(--text-dim);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edit-dataset-panel__summary.has-warning {
+  color: #fcd34d;
+}
+
+.edit-dataset-panel__clear-all {
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--hover-transition), color var(--hover-transition);
+}
+
+.edit-dataset-panel__clear-all:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.edit-dataset-panel__clear-all:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ── Triplet gallery cell (3 images side-by-side) ── */
+
+.thumb-cell--triplet {
+  background: rgba(18, 18, 20, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 5px;
+}
+
+.thumb-cell--triplet-incomplete {
+  border-color: rgba(245, 158, 11, 0.65);
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.25);
+}
+
+.thumb-cell__image-wrap--triplet {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  background: rgba(10, 10, 12, 0.72);
+}
+
+.triplet-slot {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: rgba(36, 36, 36, 0.32);
+}
+
+.triplet-slot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #2424244f;
+  opacity: 0;
+  transition: opacity var(--thumbnail-transition) ease;
+}
+
+.grid-container.full-thumbs .triplet-slot img {
+  object-fit: contain;
+}
+
+.triplet-slot img.loaded {
+  opacity: 1;
+}
+
+.grid-container.resizing .triplet-slot img,
+.grid-container.resizing .triplet-slot .thumb-spinner {
+  display: none;
+}
+
+.triplet-slot--loading .thumb-pulse-spinner.thumb-spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(44px, 70%);
+  height: 16px;
+  pointer-events: none;
+  z-index: 1;
+  display: block;
+}
+
+.triplet-slot--error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(127, 29, 29, 0.22);
+}
+
+.triplet-slot--error::after {
+  content: '!';
+  color: #fca5a5;
+  font-size: 16px;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+.triplet-slot__badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 3;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.3;
+  background: rgba(12, 12, 14, 0.68);
+  color: rgba(255, 255, 255, 0.78);
+  pointer-events: none;
+}
+
+.triplet-slot[data-slot="control1"] .triplet-slot__badge {
+  border-left: 2px solid #60a5fa;
+}
+
+.triplet-slot[data-slot="control2"] .triplet-slot__badge {
+  border-left: 2px solid #2dd4bf;
+}
+
+.triplet-slot[data-slot="target"] .triplet-slot__badge {
+  border-left: 2px solid #a78bfa;
+}
+
+/* Missing image warning pane (never skipped) */
+.triplet-slot--missing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 6px 24px;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(245, 158, 11, 0.1),
+    rgba(245, 158, 11, 0.1) 6px,
+    rgba(24, 18, 10, 0.65) 6px,
+    rgba(24, 18, 10, 0.65) 12px
+  );
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+  text-align: center;
+}
+
+.triplet-slot__missing-icon {
+  color: #fbbf24;
+  flex-shrink: 0;
+}
+
+.triplet-slot__missing-title {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #fde68a;
+}
+
+.triplet-slot__missing-sub {
+  font-size: 9px;
+  line-height: 1.2;
+  color: rgba(253, 230, 138, 0.75);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Warning label inside the bottom info strip */
+.thumb-info-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #fcd34d;
+  font-weight: 600;
+}
+
+.thumb-info-dims--mismatch {
+  color: #fdba74;
+}
