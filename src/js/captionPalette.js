@@ -249,6 +249,10 @@ export function initCaptionPalette(initialPinnedPreview = false) {
     const viewer = document.getElementById('image-viewer');
     const editor = document.getElementById('image-viewer-caption');
     if (!pinInPreview || !viewer || viewer.hasAttribute('hidden') || !editor) return;
+    if (viewer.classList.contains('image-viewer--triplet')) {
+      if (isPinned()) close(false);
+      return;
+    }
     previousFocus = document.activeElement;
     editor.setSelectionRange(0, 0);
     lastCaption = captureCaptionStart(editor);
