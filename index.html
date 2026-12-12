@@ -332,6 +332,7 @@
     <div class="shortcuts-row"><span>Caption phrases (caption field)</span><kbd>Ctrl + Space</kbd></div>
     <div class="shortcuts-group">Image viewer</div>
     <div class="shortcuts-row"><span>Previous / next image</span><kbd>← / →</kbd></div>
+    <div class="shortcuts-row"><span>Reveal Control 1 (Edit Dataset)</span><kbd>Hold click / Space</kbd></div>
     <div class="shortcuts-row"><span>Toggle crop</span><kbd>C</kbd></div>
     <div class="shortcuts-row"><span>Apply crop (crop mode)</span><kbd>Space</kbd></div>
     <div class="shortcuts-row"><span>Delete image</span><kbd>X</kbd></div>
@@ -357,7 +358,26 @@
 
   <div class="image-viewer" id="image-viewer" hidden aria-hidden="true" role="dialog" aria-label="Image preview" aria-modal="true" tabindex="-1">
     <div class="image-viewer__frame">
-      <img id="image-viewer-img" class="image-viewer__img" alt="">
+      <div class="image-viewer__media" id="image-viewer-media">
+        <div class="image-viewer__ab-stage" id="image-viewer-ab-stage">
+          <img id="image-viewer-img" class="image-viewer__img" alt="">
+          <img id="image-viewer-c1-img" class="image-viewer__img image-viewer__c1-img" alt="" hidden>
+          <div class="image-viewer__missing-pane" id="image-viewer-ab-missing" hidden></div>
+          <div class="image-viewer__stage-badge image-viewer__stage-badge--target" id="image-viewer-ab-badge" hidden>
+            <span class="image-viewer__stage-badge-dot"></span>
+            <span id="image-viewer-ab-badge-text">Target</span>
+            <span class="image-viewer__stage-badge-hint" id="image-viewer-ab-badge-hint">Hold click for C1</span>
+          </div>
+        </div>
+        <div class="image-viewer__c2-stage" id="image-viewer-c2-stage" hidden>
+          <img id="image-viewer-c2-img" class="image-viewer__img image-viewer__c2-img" alt="">
+          <div class="image-viewer__missing-pane" id="image-viewer-c2-missing" hidden></div>
+          <div class="image-viewer__stage-badge image-viewer__stage-badge--c2" id="image-viewer-c2-badge">
+            <span class="image-viewer__stage-badge-dot"></span>
+            <span>Control 2</span>
+          </div>
+        </div>
+      </div>
       <aside class="image-viewer__caption-panel" id="image-viewer-caption-panel" aria-label="Caption editor">
         <div class="image-viewer__caption-head">
           <span class="image-viewer__caption-title">Caption</span>

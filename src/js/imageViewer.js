@@ -4,15 +4,28 @@ import {
   getCaptionForPath, setCaptionForPath,
 } from './state.js';
 import { columns, cellBlockHeight, visibleCells, syncVisibleCaptionInputsFromState } from './grid.js';
+import { EDIT_DATASET_SLOT_SHORT } from './editDatasetMatching.js';
 import { runDeleteForPaths } from './contextMenu.js';
 
 let root;
 let img;
+let abStage;
+let c1Img;
+let abMissingEl;
+let abBadgeEl;
+let abBadgeTextEl;
+let abBadgeHintEl;
+let c2Stage;
+let c2Img;
+let c2MissingEl;
 let currentIndex = -1;
-let currentTripletSlot = null;
 let boundKey = null;
+let boundKeyUp = null;
 let boundWheel = null;
 let counterEl = null;
+let abPointerActive = false;
+let abKeyActive = false;
+let suppressBackdropClose = false;
 
 // ── Caption editor (right-hand panel) ──
 let captionPanel = null;
@@ -45,9 +58,20 @@ function flushCaption() {
 function loadCaptionForCurrent() {
   if (!captionInput) return;
   const entry = entries[currentIndex];
-  captionEditPath = entry?.path ?? null;
-  captionInput.dataset.captionPath = captionEditPath ?? '';
-  captionInput.value = entry ? getCaptionForPath(entry.path) : '';
+  if (entry?.isTriplet) {
+    const targetPath = entry.slots?.target?.path ?? null;
+    captionEditPath = targetPath;
+    captionInput.dataset.captionPath = targetPath ?? '';
+    captionInput.disabled = !targetPath;
+    captionInput.placeholder = targetPath ? 'Caption…' : 'Target image missing';
+    captionInput.value = targetPath ? getCaptionForPath(targetPath) : '';
+  } else {
+    captionEditPath = entry?.path ?? null;
+    captionInput.dataset.captionPath = captionEditPath ?? '';
+    captionInput.disabled = false;
+    captionInput.placeholder = 'Caption…';
+    captionInput.value = entry ? getCaptionForPath(entry.path) : '';
+  }
   setCaptionStatus('');
   window.dispatchEvent(new CustomEvent('image-viewer-caption-changed'));
 }
@@ -89,16 +113,175 @@ function scrollGridToIndex(index) {
   }
 }
 
+function isTripletEntry(entry = entries[currentIndex]) {
+  return Boolean(entry?.isTriplet);
+}
+
+function renderMissingMarkup(title, subtitle) {
+  return `
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+      <line x1="12" y1="9" x2="12" y2="13"/>
+      <line x1="12" y1="17" x2="12.01" y2="17"/>
+    </svg>
+    <div class="image-viewer__missing-title">${title}</div>
+    <div class="image-viewer__missing-sub">${subtitle}</div>
+  `;
+}
+
+function syncTripletRevealUI() {
+  const entry = entries[currentIndex];
+  if (!abStage || !entry?.isTriplet) return;
+
+  const hasTarget = Boolean(entry.slots?.target?.path);
+  const hasC1 = Boolean(entry.slots?.control1?.path);
+  const revealing = abPointerActive || abKeyActive;
+
+  abStage.classList.toggle('is-revealing-c1', revealing && hasC1);
+
+  if (abMissingEl) {
+    if (!hasTarget && !hasC1) {
+      abMissingEl.hidden = false;
+      abMissingEl.classList.remove('image-viewer__missing-pane--overlay');
+      abMissingEl.innerHTML = renderMissingMarkup('Missing Target & Control 1', entry.key);
+    } else if (revealing && !hasC1) {
+      abMissingEl.hidden = false;
+      abMissingEl.classList.add('image-viewer__missing-pane--overlay');
+      abMissingEl.innerHTML = renderMissingMarkup('Missing Control 1', entry.key);
+    } else if (!revealing && !hasTarget) {
+      abMissingEl.hidden = false;
+      abMissingEl.classList.add('image-viewer__missing-pane--overlay');
+      abMissingEl.innerHTML = renderMissingMarkup('Missing Target', `${entry.key} · Hold click for Control 1`);
+    } else {
+      abMissingEl.hidden = true;
+      abMissingEl.classList.remove('image-viewer__missing-pane--overlay');
+    }
+  }
+
+  if (abBadgeEl && abBadgeTextEl && abBadgeHintEl) {
+    abBadgeEl.hidden = false;
+    abBadgeEl.classList.remove(
+      'image-viewer__stage-badge--target',
+      'image-viewer__stage-badge--c1',
+      'image-viewer__stage-badge--warn',
+    );
+    if (revealing) {
+      if (hasC1) {
+        abBadgeEl.classList.add('image-viewer__stage-badge--c1');
+        abBadgeTextEl.textContent = 'Control 1';
+        abBadgeHintEl.textContent = 'Release for Target';
+        abBadgeHintEl.hidden = !hasTarget;
+      } else {
+        abBadgeEl.classList.add('image-viewer__stage-badge--warn');
+        abBadgeTextEl.textContent = 'Control 1 missing';
+        abBadgeHintEl.hidden = true;
+      }
+    } else if (hasTarget) {
+      abBadgeEl.classList.add('image-viewer__stage-badge--target');
+      abBadgeTextEl.textContent = 'Target';
+      abBadgeHintEl.textContent = hasC1 ? 'Hold click for C1' : 'Control 1 missing';
+      abBadgeHintEl.hidden = false;
+    } else {
+      abBadgeEl.classList.add('image-viewer__stage-badge--warn');
+      abBadgeTextEl.textContent = 'Target missing';
+      abBadgeHintEl.textContent = hasC1 ? 'Hold click for C1' : '';
+      abBadgeHintEl.hidden = !hasC1;
+    }
+  }
+}
+
+function resetRevealState() {
+  abPointerActive = false;
+  abKeyActive = false;
+  abStage?.classList.remove('is-revealing-c1');
+}
+
+function renderViewerEntry(entry) {
+  const triplet = isTripletEntry(entry);
+  root.classList.toggle('image-viewer--triplet', triplet);
+
+  if (!triplet) {
+    resetRevealState();
+    img.hidden = false;
+    img.alt = entry.filename || '';
+    img.src = viewerSrc(entry.path);
+    if (c1Img) {
+      c1Img.hidden = true;
+      c1Img.classList.remove('image-viewer__c1-img--standalone');
+      c1Img.removeAttribute('src');
+      c1Img.alt = '';
+    }
+    if (abMissingEl) abMissingEl.hidden = true;
+    if (abBadgeEl) abBadgeEl.hidden = true;
+    if (c2Stage) c2Stage.hidden = true;
+    if (c2Img) {
+      c2Img.removeAttribute('src');
+      c2Img.alt = '';
+    }
+    if (c2MissingEl) c2MissingEl.hidden = true;
+    return;
+  }
+
+  const targetSlot = entry.slots?.target;
+  const c1Slot = entry.slots?.control1;
+  const c2Slot = entry.slots?.control2;
+
+  if (targetSlot?.path) {
+    img.hidden = false;
+    img.alt = targetSlot.filename || '';
+    img.src = viewerSrc(targetSlot.path);
+  } else {
+    img.hidden = true;
+    img.removeAttribute('src');
+    img.alt = '';
+  }
+
+  if (c1Img) {
+    if (c1Slot?.path) {
+      c1Img.hidden = false;
+      c1Img.classList.toggle('image-viewer__c1-img--standalone', !targetSlot?.path);
+      c1Img.alt = c1Slot.filename || '';
+      c1Img.src = viewerSrc(c1Slot.path);
+    } else {
+      c1Img.hidden = true;
+      c1Img.classList.remove('image-viewer__c1-img--standalone');
+      c1Img.removeAttribute('src');
+      c1Img.alt = '';
+    }
+  }
+
+  if (c2Stage) {
+    c2Stage.hidden = false;
+    if (c2Slot?.path) {
+      if (c2Img) {
+        c2Img.hidden = false;
+        c2Img.alt = c2Slot.filename || '';
+        c2Img.src = viewerSrc(c2Slot.path);
+      }
+      if (c2MissingEl) c2MissingEl.hidden = true;
+    } else {
+      if (c2Img) {
+        c2Img.hidden = true;
+        c2Img.removeAttribute('src');
+        c2Img.alt = '';
+      }
+      if (c2MissingEl) {
+        c2MissingEl.hidden = false;
+        c2MissingEl.innerHTML = renderMissingMarkup('Missing Control 2', entry.key);
+      }
+    }
+  }
+
+  syncTripletRevealUI();
+}
+
 function showImage(index) {
   if (index < 0 || index >= entries.length) return;
   const entry = entries[index];
-  const slotEntry = entry?.isTriplet && currentTripletSlot ? entry.slots?.[currentTripletSlot] : null;
-  const displayPath = slotEntry?.path || entry?.path;
-  if (!displayPath) return;
+  if (!entry || (!entry.path && !entry.isTriplet)) return;
   flushCaption(); // save edits for the image we're leaving
   currentIndex = index;
-  img.alt = slotEntry?.filename || entry.filename || '';
-  img.src = viewerSrc(displayPath);
+  renderViewerEntry(entry);
   loadCaptionForCurrent();
   updateCounter();
   scrollGridToIndex(index);
@@ -107,13 +290,23 @@ function showImage(index) {
 function updateCounter() {
   if (!counterEl) return;
   if (currentIndex < 0 || entries.length === 0) { counterEl.textContent = ''; return; }
+  const entry = entries[currentIndex];
+  if (entry?.isTriplet) {
+    const parts = [entry.key, `${currentIndex + 1} / ${entries.length}`];
+    if (!entry.complete && entry.missingSlots?.length) {
+      const missing = entry.missingSlots.map((s) => EDIT_DATASET_SLOT_SHORT[s]).join(', ');
+      parts.push(`\u26a0 Missing ${missing}`);
+    }
+    counterEl.textContent = parts.join(' \u00b7 ');
+    return;
+  }
   counterEl.textContent = `${currentIndex + 1} / ${entries.length}`;
 }
 
 async function deleteCurrentImage() {
   if (currentIndex < 0) return;
   const entry = entries[currentIndex];
-  if (!entry?.path) return;
+  if (!entry?.path || entry.isTriplet) return;
   // Drop any pending caption edit for the image being deleted so flushCaption()
   // doesn't rewrite its sidecar after removal.
   if (captionDebounce) {
@@ -167,20 +360,44 @@ function closeImageViewer() {
   if (!isOpen()) return;
   flushCaption(); // don't lose an unsaved edit on close
   if (cropMode) exitCrop();
+  resetRevealState();
   const flashIdx = currentIndex;
   root.setAttribute('hidden', '');
   root.setAttribute('aria-hidden', 'true');
+  root.classList.remove('image-viewer--triplet');
   document.body.style.overflow = '';
   img.removeAttribute('src');
   img.alt = '';
+  img.hidden = false;
+  if (c1Img) {
+    c1Img.hidden = true;
+    c1Img.removeAttribute('src');
+    c1Img.alt = '';
+  }
+  if (c2Img) {
+    c2Img.hidden = true;
+    c2Img.removeAttribute('src');
+    c2Img.alt = '';
+  }
+  if (c2Stage) c2Stage.hidden = true;
+  if (abMissingEl) abMissingEl.hidden = true;
+  if (abBadgeEl) abBadgeEl.hidden = true;
+  if (c2MissingEl) c2MissingEl.hidden = true;
   currentIndex = -1;
-  currentTripletSlot = null;
   captionEditPath = null;
-  if (captionInput) captionInput.value = '';
+  if (captionInput) {
+    captionInput.disabled = false;
+    captionInput.placeholder = 'Caption…';
+    captionInput.value = '';
+  }
   setCaptionStatus('');
   if (boundKey) {
     document.removeEventListener('keydown', boundKey, true);
     boundKey = null;
+  }
+  if (boundKeyUp) {
+    document.removeEventListener('keyup', boundKeyUp, true);
+    boundKeyUp = null;
   }
   if (boundWheel) {
     root.removeEventListener('wheel', boundWheel);
@@ -194,11 +411,11 @@ function openImageViewer(index) {
   if (!root || !img) return;
   if (index < 0 || index >= entries.length) return;
   const entry = entries[index];
-  if (!entry?.path) return;
+  if (!entry || (!entry.path && !entry.isTriplet)) return;
 
+  resetRevealState();
   currentIndex = index;
-  img.alt = entry.filename || '';
-  img.src = viewerSrc(entry.path);
+  renderViewerEntry(entry);
   root.removeAttribute('hidden');
   root.setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
@@ -228,14 +445,22 @@ function openImageViewer(index) {
       if (cropMode) exitCrop();
       else closeImageViewer();
     } else if ((e.key === 'x' || e.key === 'X') && !cropMode) {
+      if (isTripletEntry()) return;
       e.preventDefault();
       deleteCurrentImage();
     } else if (e.key === 'c' || e.key === 'C') {
+      if (isTripletEntry()) return;
       e.preventDefault();
       toggleCrop();
     } else if (e.key === ' ' && cropMode) {
       e.preventDefault();
       confirmCrop();
+    } else if (e.key === ' ' && !cropMode && isTripletEntry()) {
+      e.preventDefault();
+      if (!abKeyActive) {
+        abKeyActive = true;
+        syncTripletRevealUI();
+      }
     } else if ((e.key === 's' || e.key === 'S') && (e.ctrlKey || e.metaKey) && cropMode) {
       e.preventDefault();
       confirmCrop();
@@ -243,6 +468,14 @@ function openImageViewer(index) {
     else if (e.key === 'ArrowRight' && !cropMode) { e.preventDefault(); navigate(1); }
   };
   document.addEventListener('keydown', boundKey, true);
+
+  boundKeyUp = (e) => {
+    if (e.key === ' ' && abKeyActive) {
+      abKeyActive = false;
+      syncTripletRevealUI();
+    }
+  };
+  document.addEventListener('keyup', boundKeyUp, true);
 
   boundWheel = (e) => {
     // Let the caption box scroll its own content instead of flipping images.
@@ -441,9 +674,58 @@ export function initImageViewer() {
   img = document.getElementById('image-viewer-img');
   if (!root || !img) return;
 
+  abStage = document.getElementById('image-viewer-ab-stage');
+  c1Img = document.getElementById('image-viewer-c1-img');
+  abMissingEl = document.getElementById('image-viewer-ab-missing');
+  abBadgeEl = document.getElementById('image-viewer-ab-badge');
+  abBadgeTextEl = document.getElementById('image-viewer-ab-badge-text');
+  abBadgeHintEl = document.getElementById('image-viewer-ab-badge-hint');
+  c2Stage = document.getElementById('image-viewer-c2-stage');
+  c2Img = document.getElementById('image-viewer-c2-img');
+  c2MissingEl = document.getElementById('image-viewer-c2-missing');
+
   captionPanel = document.getElementById('image-viewer-caption-panel');
   captionInput = document.getElementById('image-viewer-caption');
   captionStatusEl = document.getElementById('image-viewer-caption-status');
+
+  const releasePointerReveal = () => {
+    if (!abPointerActive) return;
+    abPointerActive = false;
+    syncTripletRevealUI();
+    setTimeout(() => { suppressBackdropClose = false; }, 0);
+  };
+
+  if (abStage) {
+    abStage.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || cropMode || !isTripletEntry()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      abPointerActive = true;
+      suppressBackdropClose = true;
+      syncTripletRevealUI();
+      try {
+        abStage.setPointerCapture(e.pointerId);
+      } catch {
+        /* capture is best-effort */
+      }
+      window.addEventListener('pointerup', releasePointerReveal, { once: true });
+      window.addEventListener('pointercancel', releasePointerReveal, { once: true });
+      window.addEventListener('blur', releasePointerReveal, { once: true });
+    });
+    abStage.addEventListener('click', (e) => {
+      if (isTripletEntry()) {
+        e.stopPropagation();
+      }
+    });
+  }
+
+  if (c2Stage) {
+    c2Stage.addEventListener('click', (e) => {
+      if (isTripletEntry()) {
+        e.stopPropagation();
+      }
+    });
+  }
 
   if (captionInput) {
     captionInput.setAttribute('aria-keyshortcuts', 'Control+Space');
@@ -474,7 +756,7 @@ export function initImageViewer() {
 
   root.addEventListener('click', (e) => {
     if (e.button !== 0) return;
-    if (cropMode) return;
+    if (cropMode || suppressBackdropClose) return;
     // Clicks inside the caption panel must not dismiss the viewer.
     if (captionPanel && captionPanel.contains(e.target)) return;
     closeImageViewer();
@@ -482,15 +764,23 @@ export function initImageViewer() {
 
   gridContainer.addEventListener('click', (e) => {
     if (interactionMode === 'select') return;
-    if (e.target.nodeName !== 'IMG') return;
-    if (!e.target.closest('.thumb-cell__image-wrap')) return;
-    const cell = e.target.closest('.thumb-cell');
+    const wrap = e.target.closest('.thumb-cell__image-wrap');
+    if (!wrap) return;
+    const cell = wrap.closest('.thumb-cell');
     if (!cell) return;
     const index = +cell.dataset.index;
     if (Number.isNaN(index)) return;
-    if (!entries[index]?.path) return;
-    const slotEl = e.target.closest('.triplet-slot');
-    currentTripletSlot = slotEl?.dataset?.slot || null;
+    const entry = entries[index];
+    if (!entry) return;
+    if (entry.isTriplet) {
+      if (e.target.closest('button, textarea, input')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openImageViewer(index);
+      return;
+    }
+    if (e.target.nodeName !== 'IMG') return;
+    if (!entry.path) return;
     e.preventDefault();
     e.stopPropagation();
     openImageViewer(index);

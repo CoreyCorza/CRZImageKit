@@ -32,6 +32,25 @@
   max-height: 100%;
 }
 
+.image-viewer__media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.image-viewer__ab-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+
 /* Caption editor hugging the right edge of the image. */
 .image-viewer__caption-panel {
   position: absolute;
@@ -116,12 +135,226 @@
 }
 
 /* Thumbnail: zoom-in cursor only outside select mode */
-.thumb-cell__image-wrap > img {
+.thumb-cell__image-wrap > img,
+.thumb-cell--triplet .triplet-slot {
   cursor: zoom-in;
 }
 
-.grid-container.select-mode .thumb-cell__image-wrap > img {
+.grid-container.select-mode .thumb-cell__image-wrap > img,
+.grid-container.select-mode .thumb-cell--triplet .triplet-slot {
   cursor: pointer;
+}
+
+/* ── Edit Dataset triplet preview: A/B (Target ↔ Control 1) + Control 2 ── */
+
+.image-viewer--triplet .image-viewer__frame {
+  gap: 14px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100vh - 96px);
+}
+
+.image-viewer--triplet .image-viewer__media {
+  gap: 12px;
+  flex: 0 1 auto;
+}
+
+.image-viewer--triplet .image-viewer__ab-stage {
+  cursor: pointer;
+  border-radius: 5px;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.image-viewer--triplet .image-viewer__ab-stage .image-viewer__img {
+  max-width: min(46vw, calc((100vw - 360px) / 2));
+  max-height: calc(100vh - 108px);
+  cursor: pointer;
+}
+
+.image-viewer__c1-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: contain;
+  object-position: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.image-viewer__c1-img--standalone {
+  position: relative;
+  inset: auto;
+  width: auto;
+  height: auto;
+  max-width: min(46vw, calc((100vw - 360px) / 2)) !important;
+  max-height: calc(100vh - 108px) !important;
+}
+
+/* Instant 0ms A/B swap while left mouse button (or Space) is held */
+.image-viewer__ab-stage.is-revealing-c1 #image-viewer-img {
+  opacity: 0;
+}
+
+.image-viewer__ab-stage.is-revealing-c1 .image-viewer__c1-img {
+  opacity: 1;
+}
+
+.image-viewer__ab-stage.is-revealing-c1 {
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.72);
+}
+
+.image-viewer__c2-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.image-viewer__c2-stage[hidden],
+.image-viewer__c1-img[hidden],
+.image-viewer__missing-pane[hidden],
+.image-viewer__stage-badge[hidden] {
+  display: none !important;
+}
+
+.image-viewer--triplet .image-viewer__c2-img {
+  max-width: min(44vw, calc((100vw - 360px) / 2));
+  max-height: calc(100vh - 108px);
+}
+
+.image-viewer--triplet .image-viewer__caption-panel {
+  position: static;
+  left: auto;
+  top: auto;
+  margin-left: 0;
+  width: 268px;
+  height: min(560px, calc(100vh - 112px));
+  min-height: 220px;
+  flex-shrink: 0;
+}
+
+.image-viewer__stage-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: rgba(14, 14, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  pointer-events: none;
+  user-select: none;
+}
+
+.image-viewer__stage-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.image-viewer__stage-badge--target .image-viewer__stage-badge-dot {
+  background: #a78bfa;
+}
+
+.image-viewer__stage-badge--c1 {
+  background: rgba(23, 37, 68, 0.88);
+  border-color: rgba(96, 165, 250, 0.55);
+  color: #dbeafe;
+}
+
+.image-viewer__stage-badge--c1 .image-viewer__stage-badge-dot {
+  background: #60a5fa;
+}
+
+.image-viewer__stage-badge--c2 .image-viewer__stage-badge-dot {
+  background: #2dd4bf;
+}
+
+.image-viewer__stage-badge--warn {
+  background: rgba(69, 39, 10, 0.88);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fde68a;
+}
+
+.image-viewer__stage-badge--warn .image-viewer__stage-badge-dot {
+  background: #fbbf24;
+}
+
+.image-viewer__stage-badge-hint {
+  font-weight: 400;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.58);
+  padding-left: 4px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.image-viewer__missing-pane {
+  width: min(360px, 34vw);
+  height: min(360px, calc(100vh - 180px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px;
+  border-radius: 5px;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(245, 158, 11, 0.12),
+    rgba(245, 158, 11, 0.12) 8px,
+    rgba(20, 16, 10, 0.82) 8px,
+    rgba(20, 16, 10, 0.82) 16px
+  );
+  border: 1px dashed rgba(245, 158, 11, 0.55);
+  color: #fde68a;
+  text-align: center;
+  user-select: none;
+}
+
+.image-viewer__missing-pane--overlay {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  z-index: 3;
+}
+
+.image-viewer__missing-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.image-viewer__missing-sub {
+  font-size: 11px;
+  color: rgba(253, 230, 138, 0.78);
+}
+
+@media (max-width: 1050px) {
+  .image-viewer--triplet .image-viewer__caption-panel {
+    width: 210px;
+  }
+  .image-viewer--triplet .image-viewer__ab-stage .image-viewer__img,
+  .image-viewer--triplet .image-viewer__c2-img {
+    max-width: min(42vw, calc((100vw - 290px) / 2));
+  }
 }
 
 /* Image position counter, shown in the reserved bottom band when not cropping. */
