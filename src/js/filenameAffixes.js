@@ -1,6 +1,7 @@
 /** Rename image stems and their caption sidecars, after checking the entire batch. */
-export async function renameWithAffixes(paths, prefix, suffix, fs, onProgress = () => {}, cancelled = () => false) {
+export async function renameWithAffixes(paths, prefix, suffix, fs, onProgress = () => {}, cancelled = () => false, operation = 'add') {
   if (!prefix && !suffix) throw new Error('Enter a prefix or suffix.');
+  if (operation !== 'add' && operation !== 'remove') throw new Error(`Unknown prefix / suffix operation: ${operation}`);
   if (/[<>:"/\\|?*\x00-\x1f]/.test(prefix + suffix)) {
     throw new Error('Prefix and suffix cannot contain filename separators or invalid filename characters.');
   }
@@ -19,7 +20,13 @@ export async function renameWithAffixes(paths, prefix, suffix, fs, onProgress = 
     const dot = path.lastIndexOf('.');
     if (dot < split) throw new Error(`Image has no extension: ${path}`);
     const stem = path.slice(split, dot);
-    const newStem = prefix + stem + suffix;
+    // For removal, only rename files that have every requested affix.
+    if (operation === 'remove' &&
+      ((prefix && !stem.startsWith(prefix)) || (suffix && !stem.endsWith(suffix)))) continue;
+    const newStem = operation === 'add'
+      ? prefix + stem + suffix
+      : stem.slice(prefix.length, stem.length - suffix.length);
+    if (!newStem) throw new Error(`Removing prefix / suffix would leave an empty filename: ${path}`);
     const destination = path.slice(0, split) + newStem + path.slice(dot);
     if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(newStem)) {
       throw new Error(`Reserved filename: ${newStem}`);

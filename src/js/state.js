@@ -23,8 +23,8 @@ function loadSettings() {
 
 const saved = loadSettings();
 
-/** 5 pages (0–4): Utilities, Check, Bookmarks, Image Watchdog, Captions. */
-const SIDE_PANEL_PAGE_MAX = 4;
+/** 6 pages (0–5): Utilities, Check, Bookmarks, Image Watchdog, Captions, Watermarks. */
+const SIDE_PANEL_PAGE_MAX = 5;
 
 function migrateSidePanelPage(raw) {
   if (!Number.isFinite(raw)) return 0;
@@ -75,6 +75,7 @@ export function setFullThumbs(v) { fullThumbs = v; }
 export function setMoveToRoot(v) {
   moveToRoot = v || '';
   saveSettings();
+  window.dispatchEvent(new CustomEvent('move-root-changed', { detail: { root: moveToRoot } }));
 }
 export function setPinnedPreviewPalette(v) {
   pinnedPreviewPalette = !!v;
@@ -152,7 +153,6 @@ export const btnMenu = document.getElementById('btn-menu');
 export const sidePanel = document.getElementById('side-panel');
 export const sidePanelInner = document.getElementById('side-panel-inner');
 export const sidePanelHandle = document.getElementById('side-panel-handle');
-export const toolbarOpenSlotsEl = document.getElementById('toolbar-open-slots');
 export const btnRefresh = document.getElementById('btn-refresh');
 export const btnGroup = document.getElementById('btn-group');
 export const folderPathEl = document.getElementById('folder-path');

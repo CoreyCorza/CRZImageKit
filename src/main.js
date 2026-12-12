@@ -6,7 +6,7 @@ import {
   applyCaptionFontSizeToDom, pinnedPreviewPalette,
 } from './js/state.js';
 import { calcColumns, resizeObserver, onScroll } from './js/grid.js';
-import { refreshFolder, rebuildThumbnails, setupListeners, initFolderPathEdit } from './js/folder.js';
+import { openFolder, refreshFolder, rebuildThumbnails, setupListeners, initFolderPathEdit } from './js/folder.js';
 import { initMorseProgressBar } from './js/morseProgressBar.js';
 import { setSidePanelOpen, toggleSidePanel, initPanelResize } from './js/panel.js';
 import { initSidePanelContent } from './js/sidePanelContent.js';
@@ -20,9 +20,7 @@ import { initDeleteConfirmModal } from './js/deleteConfirmModal.js';
 import { initContextMenu } from './js/contextMenu.js';
 import { initToolpanel } from './js/toolpanel.js';
 // import { initCaptionReminder } from './js/captionReminder.js';
-import { initToolbarFolderSlots } from './js/toolbarFolderSlots.js';
-import { initCompareMode } from './js/compareMode.js';
-import { initDatasetInspection } from './js/datasetInspection.js';
+import { initDatasetFolderMenu } from './js/datasetFolderMenu.js';
 
 const appWindow = getCurrentWindow();
 
@@ -47,7 +45,8 @@ async function init() {
   resizeObserver.observe(gridContainer);
   gridContainer.addEventListener('scroll', onScroll, { passive: true });
   btnMenu.addEventListener('click', toggleSidePanel);
-  initToolbarFolderSlots();
+  document.getElementById('btn-open').addEventListener('click', openFolder);
+  initDatasetFolderMenu();
   initFolderPathEdit();
   btnRefresh.addEventListener('click', () => refreshFolder());
   document.getElementById('btn-rebuild-thumbnails').addEventListener('click', rebuildThumbnails);
@@ -58,8 +57,6 @@ async function init() {
   initSelectionInteraction();
   initImageViewer();
   initCaptionPalette(pinnedPreviewPalette);
-  await initDatasetInspection();
-  initCompareMode();
   initPopover(imageCountEl, document.getElementById('stats-popover'), {
     buildContent: buildStatsContent,
     delay: 300,

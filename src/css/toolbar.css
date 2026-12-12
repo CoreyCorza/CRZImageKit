@@ -79,57 +79,6 @@
   border-left: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-/* ── Open folder slot(s): single or 2–3 side by side ── */
-
-.toolbar-open-slots {
-  display: flex;
-  align-items: stretch;
-  flex: 0 0 auto;
-  min-width: 0;
-}
-
-.btn-group.multi-open-slots > .toolbar-open-slots {
-  flex: 1 1 auto;
-}
-
-.toolbar-slot-open-btn.toolbar-slot-open-btn {
-  min-width: 0;
-}
-
-.toolbar-slot-open-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.btn-group.multi-open-slots .toolbar-slot-open-btn--segment {
-  flex: 1 1 0;
-  border-radius: 0;
-  font-size: var(--text-size-xsmall);
-  padding: 0 8px;
-}
-
-.btn-group.multi-open-slots .toolbar-slot-open-btn--segment + .toolbar-slot-open-btn--segment {
-  border-inline-start: 1px solid var(--toolbar-slot-sep);
-}
-
-.btn-group.multi-open-slots .toolbar-slot-open-btn--first {
-  border-top-left-radius: 7px;
-  border-bottom-left-radius: 7px;
-}
-
-.btn-group.multi-open-slots.has-refresh .toolbar-slot-open-btn--last {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  border-right: none;
-}
-
-.btn-group.multi-open-slots:not(.has-refresh) .toolbar-slot-open-btn--last {
-  border-top-right-radius: 7px;
-  border-bottom-right-radius: 7px;
-}
-
 .toolbar-btn svg {
   opacity: 0.6;
   flex-shrink: 0;

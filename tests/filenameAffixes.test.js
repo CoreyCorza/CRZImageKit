@@ -36,6 +36,33 @@ test('all supplied images are renamed with a prefix alone', async () => {
   assert.deepEqual([...fs.files].sort(), ['/pre_a.png', '/pre_b.jpg']);
 });
 
+test('removal strips matching prefix and suffix from images and caption pairs', async () => {
+  const fs = filesystem(['/pre_a.b_post.JPG', '/pre_a.b_post.txt', '/other.png']);
+  const result = await renameWithAffixes(['/pre_a.b_post.JPG', '/other.png'], 'pre_', '_post', fs,
+    () => {}, () => false, 'remove');
+  assert.equal(result.size, 1);
+  assert.deepEqual([...fs.files].sort(), ['/a.b.JPG', '/a.b.txt', '/other.png']);
+});
+
+test('removal handles prefix or suffix alone and skips names without a match', async () => {
+  const fs = filesystem(['/pre_a.png', '/b_post.jpg', '/plain.png']);
+  await renameWithAffixes(['/pre_a.png', '/plain.png'], 'pre_', '', fs, () => {}, () => false, 'remove');
+  await renameWithAffixes(['/b_post.jpg', '/plain.png'], '', '_post', fs, () => {}, () => false, 'remove');
+  assert.deepEqual([...fs.files].sort(), ['/a.png', '/b.jpg', '/plain.png']);
+});
+
+test('removal rejects empty stems and destination collisions before renaming', async () => {
+  for (const [paths, prefix, suffix, message] of [
+    [['/pre.png'], 'pre', '', /empty filename/],
+    [['/pre_a.png', '/a.png'], 'pre_', '', /already exists/],
+  ]) {
+    const fs = filesystem(paths);
+    await assert.rejects(renameWithAffixes([paths[0]], prefix, suffix, fs,
+      () => {}, () => false, 'remove'), message);
+    assert.deepEqual([...fs.files], paths);
+  }
+});
+
 test('image and caption collisions prevent the entire batch', async () => {
   for (const conflict of ['/pre_b.png', '/pre_b.txt']) {
     const original = ['/a.png', '/b.png', '/b.txt', conflict];

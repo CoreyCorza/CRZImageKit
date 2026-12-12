@@ -2,6 +2,7 @@ mod batch_ops;
 mod insert_word;
 mod move_to;
 mod watchdog;
+mod watermark_scan;
 
 use image::imageops::FilterType;
 use image::GenericImageView;
@@ -132,44 +133,6 @@ struct ScanComplete {
 struct ScanResult {
     entries: Vec<ImageEntry>,
     scan_id: u64,
-}
-
-#[derive(Serialize)]
-struct InspectionDataset {
-    slots: Vec<Vec<ImageEntry>>,
-    captions: HashMap<String, String>,
-    caption_errors: HashMap<String, String>,
-    scan_id: u64,
-}
-
-/// Read-only inspection: preserve folder roles and report unreadable sidecars individually.
-#[tauri::command]
-fn scan_inspection_dataset(folders: Vec<Option<String>>) -> Result<InspectionDataset, String> {
-    if !(2..=3).contains(&folders.len()) {
-        return Err("Choose two or three folders".into());
-    }
-    let mut slots = Vec::new();
-    for folder in &folders {
-        let entries = if let Some(folder) = folder {
-            fs::read_dir(folder).map_err(|err| format!("{}: {}", folder, err))?;
-            collect_images(folder)
-        } else {
-            Vec::new()
-        };
-        slots.push(entries);
-    }
-    let mut captions = HashMap::new();
-    let mut caption_errors = HashMap::new();
-    for entry in slots.last().unwrap() {
-        match fs::read_to_string(Path::new(&entry.path).with_extension("txt")) {
-            Ok(text) => { captions.insert(entry.path.clone(), text); }
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-            Err(err) => { caption_errors.insert(entry.path.clone(), err.to_string()); }
-        }
-    }
-    let scan_id = SCAN_ID.fetch_add(1, Ordering::SeqCst) + 1;
-    CANCEL_FLAG.store(false, Ordering::SeqCst);
-    Ok(InspectionDataset { slots, captions, caption_errors, scan_id })
 }
 
 #[derive(Clone, Serialize)]
@@ -1416,7 +1379,6 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             scan_folder,
-            scan_inspection_dataset,
             start_thumbnails,
             rethumb,
             rescan_entries_only,
@@ -1431,6 +1393,8 @@ pub fn run() {
             get_llama_server_status,
             run_llama_caption_async,
             cancel_llama_caption,
+            watermark_scan::scan_watermarks,
+            watermark_scan::cancel_watermark_scan,
             caption_image,
             get_gpu_vram,
             reveal_in_explorer,

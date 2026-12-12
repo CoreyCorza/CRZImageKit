@@ -1,0 +1,55 @@
+.dataset-folders-btn {
+  flex: 0 0 26px;
+}
+
+.dataset-folders-btn[hidden],
+.dataset-folder-menu[hidden] {
+  display: none;
+}
+
+.dataset-folder-menu {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  width: min(280px, calc(100vw - 16px));
+  overflow-y: auto;
+  padding: 5px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(30, 30, 30, 0.90);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+}
+
+.dataset-folder-menu__item {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-size-small);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dataset-folder-menu__item:hover,
+.dataset-folder-menu__item:focus-visible,
+.dataset-folder-menu__item[aria-current="true"] {
+  background: rgba(255, 255, 255, 0.1);
+  outline: none;
+}
+
+.dataset-folder-menu__message {
+  padding: 7px 8px;
+  color: var(--text-dim);
+  font-size: var(--text-size-small);
+  overflow-wrap: anywhere;
+}

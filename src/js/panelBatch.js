@@ -851,15 +851,16 @@ async function runAffix(root) {
     return;
   }
   const folder = currentFolder;
+  const operation = root.querySelector('#affix-operation').value;
   let cancelled = false;
   cancelAffixTask = () => { cancelled = true; };
   beginTask();
   try {
     const mappings = await renameWithAffixes(
       paths, root.querySelector('#affix-prefix').value, root.querySelector('#affix-suffix').value,
-      { exists, rename }, setTaskProgress, () => cancelled,
+      { exists, rename }, setTaskProgress, () => cancelled, operation,
     );
-    logLine(`Prefix / suffix applied to ${mappings.size} image(s).`);
+    logLine(`Prefix / suffix ${operation === 'remove' ? 'removed from' : 'added to'} ${mappings.size} image(s).`);
     if (currentFolder === folder) {
       const normalized = new Map([...mappings].map(([a, b]) => [normalizePathKey(a), normalizePathKey(b)]));
       await softRescan({

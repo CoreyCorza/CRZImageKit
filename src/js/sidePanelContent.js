@@ -14,9 +14,10 @@ import { initPanelBatch } from './panelBatch.js';
 import { initPanelSelects } from './panelSelect.js';
 import { initWatchdogPanel } from './watchdog.js';
 import { initCaptionSearchPanel } from './captionSearch.js';
+import { initWatermarkScan } from './watermarkScan.js';
 import { columns, cellBlockHeight, visibleCells, refreshVisibleBookmarkStyles, onBookmarkChanged, scheduleRender } from './grid.js';
 
-const PAGE_COUNT = 5;
+const PAGE_COUNT = 6;
 
 function clampPage(i) {
   if (!Number.isFinite(i)) return 0;
@@ -29,9 +30,10 @@ const PANEL_NAV_ICONS = [
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>',
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>',
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c3-5 6-5 9 0s6 5 9 0"/><path d="M3 10c3-5 6-5 9 0s6 5 9 0"/></svg>',
 ];
 
-const PANEL_PAGE_TITLES = ['Utilities', 'Check', 'Bookmarks', 'Image Watchdog', 'Captions'];
+const PANEL_PAGE_TITLES = ['Utilities', 'Check', 'Bookmarks', 'Image Watchdog', 'Captions', 'Watermarks'];
 
 export function initSidePanelContent() {
   if (!sidePanelInner) return;
@@ -51,6 +53,7 @@ export function initSidePanelContent() {
   const p2 = sidePanelPage === 2 ? ' is-active' : '';
   const p3 = sidePanelPage === 3 ? ' is-active' : '';
   const p4 = sidePanelPage === 4 ? ' is-active' : '';
+  const p5 = sidePanelPage === 5 ? ' is-active' : '';
 
   let pagesHtml = '';
   pagesHtml += `<div class="settings-page${p0}" data-panel-page="0" role="tabpanel" aria-label="Utilities">
@@ -121,13 +124,20 @@ export function initSidePanelContent() {
     <div class="panel-utility-card">
       <h3 class="panel-check-subheader">Prefix / Suffix</h3>
       <div class="panel-row">
+        <label class="panel-field-label" for="affix-operation">Operation</label>
+        <select id="affix-operation" class="panel-input" autocomplete="off">
+          <option value="add" selected>Add</option>
+          <option value="remove">Remove</option>
+        </select>
+      </div>
+      <div class="panel-row">
         <label class="panel-field-label" for="affix-prefix">Prefix</label>
         <input type="text" id="affix-prefix" class="panel-input" autocomplete="off" placeholder="e.g. photo_">
       </div>
       <div class="panel-row">
         <label class="panel-field-label" for="affix-suffix">Suffix</label>
         <input type="text" id="affix-suffix" class="panel-input" autocomplete="off" placeholder="e.g. _edited">
-        <span class="panel-field-hint">Added before / after the name, keeping the extension. All images, or selected images in selection mode.</span>
+        <span class="panel-field-hint">Add or remove text before / after the name, keeping the extension. Removal skips names without the specified text. All images, or selected images in selection mode.</span>
       </div>
       <button type="button" class="panel-btn-primary" id="btn-panel-affix">Apply prefix / suffix</button>
     </div>
@@ -370,7 +380,31 @@ export function initSidePanelContent() {
     </div>
   </div>`;
 
+  pagesHtml += `<div class="settings-page${p5}" data-panel-page="5" role="tabpanel" aria-label="Watermarks">
+    <div class="panel-utility-panel">
+      <div class="panel-utility-card watermark-card">
+        <h3 class="panel-check-subheader">Watermark Detection</h3>
+        <p class="panel-field-hint">Scan selected images, or the whole gallery, and flag detected watermarks for review. Runs locally with the bundled model.</p>
+        <div class="panel-row">
+          <label class="panel-field-label" for="watermark-threshold">Confidence</label>
+          <input id="watermark-threshold" class="panel-input panel-input-num" type="number" min="0.01" max="1" step="0.05" value="0.5" autocomplete="off">
+        </div>
+        <div class="watermark-actions">
+          <button type="button" id="watermark-scan-btn" class="panel-btn-primary">Scan Watermarks</button>
+          <button type="button" id="watermark-cancel-btn" class="panel-btn-primary" hidden>Cancel</button>
+          <button type="button" id="watermark-clear-flags-btn" class="panel-btn-primary">Clear All Flags</button>
+        </div>
+        <p id="watermark-status" class="panel-field-hint watermark-status" role="status" aria-live="polite"></p>
+      </div>
+      <div class="panel-utility-card watermark-card">
+        <h3 class="panel-check-subheader">Scan Log</h3>
+        <pre id="watermark-log" class="watermark-log"></pre>
+      </div>
+    </div>
+  </div>`;
+
   sidePanelInner.innerHTML = '<div class="settings-shell"><nav class="settings-nav" aria-label="Panel sections" role="tablist">' + navHtml + '</nav><div class="settings-column"><div class="settings-pages">' + pagesHtml + '</div></div></div>';
+  initWatermarkScan();
 
   const navBtns = sidePanelInner.querySelectorAll('.settings-nav-btn');
   const pageEls = sidePanelInner.querySelectorAll('.settings-page');

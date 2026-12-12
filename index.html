@@ -16,7 +16,10 @@
     <div class="toolbar-wrap">
       <div class="toolbar">
         <div class="btn-group" id="btn-group">
-          <div class="toolbar-open-slots" id="toolbar-open-slots" aria-live="polite"></div>
+          <button id="btn-open" class="toolbar-btn btn-group-main" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v1"/><path d="M20.5 16.5a2.5 2.5 0 0 0-2.5-2.5H6l-2 5h14.5a2.5 2.5 0 0 0 2-1"/></svg>
+            <span>Open Folder</span>
+          </button>
           <button id="btn-refresh" aria-label="Refresh folder" title="Refresh folder" class="toolbar-btn btn-group-icon" autocomplete="off">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.22-8.56"/><path d="M21 3v9h-9"/></svg>
           </button>
@@ -26,11 +29,10 @@
         </button>
         <div class="toolbar-sep"></div>
         <div class="toolbar-path" id="folder-path"></div>
-        <div class="toolbar-count" id="image-count"></div>
-        <div class="toolbar-sep"></div>
-        <button id="btn-compare" class="compare-btn" aria-label="Folder mode: single images or dataset inspection" data-tooltip="Choose 1 folder, 2-folder pairs or 3-folder triplets">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="8" height="18" rx="1"/><rect x="14" y="3" width="8" height="18" rx="1"/></svg>
+        <button type="button" id="btn-dataset-folders" class="toolbar-btn toolbar-btn--icon dataset-folders-btn" aria-label="Dataset subfolders" aria-haspopup="menu" aria-expanded="false" data-tooltip="Dataset subfolders" hidden>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
+        <div class="toolbar-count" id="image-count"></div>
       </div>
     </div>
     <div class="header-right" id="header-right"></div>
@@ -284,21 +286,6 @@
         <textarea id="image-viewer-caption" class="image-viewer__caption-input" placeholder="Caption…" spellcheck="true" autocomplete="off"></textarea>
       </aside>
     </div>
-  </div>
-
-  <div class="compare-dropdown" id="compare-dropdown">
-    <button class="compare-dropdown-item selected" data-count="1">
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="1"/></svg>
-      1 Folder
-    </button>
-    <button class="compare-dropdown-item" data-count="2">
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="8" height="18" rx="1"/><rect x="14" y="3" width="8" height="18" rx="1"/></svg>
-      2 Folders · Inspect pairs
-    </button>
-    <button class="compare-dropdown-item" data-count="3">
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="6" height="18" rx="1"/><rect x="9" y="3" width="6" height="18" rx="1"/><rect x="17" y="3" width="6" height="18" rx="1"/></svg>
-      3 Folders · Inspect triplets
-    </button>
   </div>
 
   <script type="module" src="/src/main.js"></script>

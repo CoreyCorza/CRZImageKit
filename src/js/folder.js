@@ -2,7 +2,6 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { resolveThumbnailIndex } from './thumbnailIdentity.js';
 import { open } from '@tauri-apps/plugin-dialog';
-import { isDatasetInspection, loadDatasetSlot, refreshDatasetInspection } from './datasetInspection.js';
 import {
   entries, thumbPaths, thumbDims, currentScanId, currentFolder, highResThumbs,
   setEntries, setCurrentScanId, setCurrentFolder,
@@ -61,11 +60,6 @@ function hideProgress() {
 let folderRequest = 0;
 let rebuildPending = false;
 
-export function invalidateFolderLoad() {
-  folderRequest++;
-  setCurrentScanId(-1);
-}
-
 function finishRebuild() {
   rebuildPending = false;
   const button = document.getElementById('btn-rebuild-thumbnails');
@@ -87,7 +81,6 @@ export async function rebuildThumbnails() {
 }
 
 export async function loadFolder(folder, { onEntriesLoaded, forceThumbnails = false } = {}) {
-  if (isDatasetInspection()) return;
   const request = ++folderRequest;
   const savedScroll = forceThumbnails ? gridContainer.scrollTop : 0;
   const savedSelection = forceThumbnails
@@ -164,10 +157,9 @@ export async function loadFolder(folder, { onEntriesLoaded, forceThumbnails = fa
   }
 }
 
-export async function openFolderForSlot(slotIndex = 0) {
+export async function openFolder() {
   const selected = await open({ directory: true, multiple: false });
   if (!selected) return;
-  if (isDatasetInspection()) return loadDatasetSlot(slotIndex, selected);
   await loadFolder(selected);
 }
 
@@ -204,12 +196,7 @@ export function initFolderPathEdit() {
   });
 }
 
-export async function openFolder() {
-  await openFolderForSlot(0);
-}
-
 export async function refreshFolder(options) {
-  if (isDatasetInspection()) return refreshDatasetInspection();
   if (!currentFolder) return;
   await loadFolder(currentFolder, options ?? {});
 }
