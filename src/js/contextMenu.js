@@ -1,7 +1,16 @@
 import { invoke } from '@tauri-apps/api/core';
-import { currentFolder, entries, interactionMode, selectedIndices, removeCaptionsForPaths, removeBookmarksForPaths, imageCountEl, emptyState, moveToRoot } from './state.js';
+import {
+  currentFolder, entries, interactionMode, selectedIndices,
+  editDatasetIncompleteCount,
+  removeCaptionsForPaths, removeBookmarksForPaths, imageCountEl, emptyState, moveToRoot,
+} from './state.js';
 import { openFolder, refreshFolder } from './folder.js';
-import { visibleCells, syncCellSelectStyle, removeEntriesByPaths, refreshVisibleBookmarkStyles, notifyBookmarkListeners, waitForCaptionWrite } from './grid.js';
+import {
+  visibleCells, syncCellSelectStyle, removeEntriesByPaths,
+  removeTripletEntriesByIndices,
+  refreshVisibleBookmarkStyles, notifyBookmarkListeners, waitForCaptionWrite,
+} from './grid.js';
+import { EDIT_DATASET_SLOTS, EDIT_DATASET_SLOT_LABELS } from './editDatasetMatching.js';
 import { openDeleteConfirmModal } from './deleteConfirmModal.js';
 import { getViewerIndex, closeViewerIfOpen, viewerAdvanceAfterDelete } from './imageViewer.js';
 const MENU_ID = 'app-context-menu';
@@ -205,7 +214,35 @@ function onContextMenu(e) {
 
   const viewerIdx = getViewerIndex();
   if (viewerIdx >= 0 && e.target.closest?.('#image-viewer')) {
-    const path = entries[viewerIdx]?.path;
+    const entry = entries[viewerIdx];
+    if (entry?.isTriplet) {
+      let revealPath = entry.slots?.target?.path || entry.path;
+      if (e.target.closest?.('#image-viewer-c2-pane') && entry.slots?.control2?.path) {
+        revealPath = entry.slots.control2.path;
+      } else if (
+        e.target.closest?.('#image-viewer-ab-stage')?.classList.contains('is-revealing-c1')
+        && entry.slots?.control1?.path
+      ) {
+        revealPath = entry.slots.control1.path;
+      }
+      showMenuAt(e.clientX, e.clientY, (m) => {
+        if (revealPath) {
+          addMenuItem(m, 'Show in File Explorer', () => {
+            invoke('reveal_in_explorer', { path: revealPath }).catch(() => {});
+          });
+          addMenuItem(m, 'Copy file path', async () => {
+            try { await navigator.clipboard.writeText(revealPath); } catch {}
+          });
+          addSeparator(m);
+        }
+        addMenuItem(m, 'Delete triplet…', async () => {
+          const deleted = await runDeleteForTriplets([viewerIdx]);
+          if (deleted) viewerAdvanceAfterDelete();
+        }, { danger: true });
+      });
+      return;
+    }
+    const path = entry?.path;
     if (path) {
       showMenuAt(e.clientX, e.clientY, (m) => {
         addMenuItem(m, 'Show in File Explorer', () => {
@@ -228,7 +265,46 @@ function onContextMenu(e) {
   if (cell) {
     const i = +cell.dataset.index;
     if (!Number.isNaN(i) && entries[i]) {
-      const path = entries[i].path;
+      const entry = entries[i];
+      if (entry.isTriplet) {
+        const slotName = e.target.closest?.('.triplet-slot')?.dataset?.slot;
+        const revealPath = (slotName && entry.slots?.[slotName]?.path) || entry.slots?.target?.path || entry.path;
+        showMenuAt(e.clientX, e.clientY, (m) => {
+          if (revealPath) {
+            addMenuItem(m, 'Show in File Explorer', () => {
+              invoke('reveal_in_explorer', { path: revealPath }).catch(() => {});
+            });
+            addMenuItem(m, 'Copy file path', async () => {
+              try { await navigator.clipboard.writeText(revealPath); } catch {}
+            });
+          }
+          if (interactionMode === 'select') {
+            const sel = selectedIndices.has(i);
+            addSeparator(m);
+            addMenuItem(m, sel ? 'Deselect' : 'Select', () => {
+              if (sel) selectedIndices.delete(i);
+              else selectedIndices.add(i);
+              const c = visibleCells.get(i);
+              if (c) syncCellSelectStyle(c);
+            });
+          }
+          addSeparator(m);
+          const delLabel =
+            interactionMode === 'select' && selectedIndices.size > 0
+              ? `Delete selected triplets (${selectedIndices.size})…`
+              : 'Delete triplet…';
+          addMenuItem(
+            m,
+            delLabel,
+            () => {
+              runDeleteForTriplets(collectTripletIndicesToDelete(i));
+            },
+            { danger: true }
+          );
+        });
+        return;
+      }
+      const path = entry.path;
       showMenuAt(e.clientX, e.clientY, (m, x, y) => {
         addMenuItem(m, 'Show in File Explorer', () => {
           invoke('reveal_in_explorer', { path }).catch(() => {});
@@ -303,6 +379,124 @@ function collectPathsToDelete(contextIndex) {
     return [entries[contextIndex].path];
   }
   return [];
+}
+
+function collectTripletIndicesToDelete(contextIndex) {
+  if (interactionMode === 'select' && selectedIndices.size > 0) {
+    return [...selectedIndices]
+      .filter((i) => Number.isInteger(i) && i >= 0 && i < entries.length && entries[i]?.isTriplet)
+      .sort((a, b) => a - b);
+  }
+  if (Number.isInteger(contextIndex) && contextIndex >= 0 && contextIndex < entries.length && entries[contextIndex]?.isTriplet) {
+    return [contextIndex];
+  }
+  return [];
+}
+
+function collectSlotPathsForTriplet(entry) {
+  const paths = [];
+  if (!entry?.slots) return paths;
+  for (const slot of EDIT_DATASET_SLOTS) {
+    const p = entry.slots[slot]?.path;
+    if (p) paths.push(p);
+  }
+  return paths;
+}
+
+export async function runDeleteForTriplets(indices) {
+  const validIndices = [...new Set(indices)]
+    .filter((i) => Number.isInteger(i) && i >= 0 && i < entries.length && entries[i]?.isTriplet)
+    .sort((a, b) => a - b);
+  if (validIndices.length === 0) return false;
+
+  const selectedTriplets = validIndices.map((i) => ({ index: i, entry: entries[i] }));
+  const allPaths = [];
+  for (const { entry } of selectedTriplets) {
+    allPaths.push(...collectSlotPathsForTriplet(entry));
+  }
+  const uniquePaths = [...new Set(allPaths)];
+  if (uniquePaths.length === 0) return false;
+
+  let title = 'Delete Triplet?';
+  let message = '';
+  if (selectedTriplets.length === 1) {
+    const { entry } = selectedTriplets[0];
+    const presentLabels = EDIT_DATASET_SLOTS
+      .filter((s) => entry.slots?.[s]?.path)
+      .map((s) => EDIT_DATASET_SLOT_LABELS[s]);
+    const fileLabel = uniquePaths.length === 1 ? '1 image' : `${uniquePaths.length} images`;
+    message = `Permanently delete triplet \u201c${entry.key}\u201d (${presentLabels.join(', ')} \u2014 ${fileLabel}) and any caption .txt file? This cannot be undone.`;
+  } else {
+    title = 'Delete Triplets?';
+    message = `Permanently delete ${selectedTriplets.length} triplets (${uniquePaths.length} image files) and any matching caption .txt files? This cannot be undone.`;
+  }
+
+  const ok = await openDeleteConfirmModal({ title, message });
+  if (!ok) return false;
+
+  try {
+    await Promise.all(uniquePaths.map((p) => waitForCaptionWrite(p)));
+    const result = await invoke('delete_files', { paths: uniquePaths });
+    const failed = result?.failed ?? [];
+    const failedPaths = new Set();
+    if (Array.isArray(failed) && failed.length > 0) {
+      for (const line of failed) {
+        console.error(String(line));
+        const sep = String(line).indexOf(' \u2014 ');
+        failedPaths.add(sep > 0 ? String(line).slice(0, sep) : String(line).trim());
+      }
+    }
+
+    const actuallyDeleted = uniquePaths.filter((p) => !failedPaths.has(p));
+    if (actuallyDeleted.length === 0) return false;
+
+    removeCaptionsForPaths(actuallyDeleted);
+    removeBookmarksForPaths(actuallyDeleted);
+
+    const indicesFullyDeleted = [];
+    let partialFailure = false;
+    for (const { index, entry } of selectedTriplets) {
+      const slotPaths = collectSlotPathsForTriplet(entry);
+      const anyFailed = slotPaths.some((p) => failedPaths.has(p));
+      if (!anyFailed) {
+        indicesFullyDeleted.push(index);
+      } else {
+        partialFailure = true;
+      }
+    }
+
+    if (partialFailure) {
+      await refreshFolder();
+      return true;
+    }
+
+    removeTripletEntriesByIndices(indicesFullyDeleted);
+
+    const total = entries.length;
+    const incomplete = editDatasetIncompleteCount;
+    const stats = {
+      total,
+      complete: total - incomplete,
+      incomplete,
+      missingSlotCount: entries.reduce((sum, t) => sum + (t.missingSlots?.length || 0), 0),
+    };
+
+    if (total > 0) {
+      const base = `${total} ${total === 1 ? 'triplet' : 'triplets'}`;
+      imageCountEl.textContent = incomplete > 0 ? `${base} \u00b7 ${incomplete} missing` : base;
+    } else {
+      imageCountEl.textContent = '';
+      imageCountEl.classList.remove('visible');
+      emptyState.classList.remove('hidden');
+      emptyState.querySelector('.empty-state-text').textContent = 'No images found in the selected Edit Dataset folders';
+    }
+
+    window.dispatchEvent(new CustomEvent('edit-dataset-loaded', { detail: { stats, error: null } }));
+    return true;
+  } catch (e) {
+    console.error('delete_files (triplets)', e);
+    return false;
+  }
 }
 
 export async function runDeleteForPaths(paths) {

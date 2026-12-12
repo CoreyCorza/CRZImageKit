@@ -1,7 +1,10 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import {
   entries, thumbPaths, thumbDims,
-  thumbPathsByPath, thumbDimsByPath, isEditDatasetActive,
+  thumbPathsByPath, thumbDimsByPath, tripletSlotIndexByPath,
+  editDatasetLoadedPaths,
+  setEditDatasetTotalImages, setEditDatasetIncompleteCount,
+  isEditDatasetActive,
   CELL_GAP, CELL_SIZE, CELL_SIZE_MIN, CELL_SIZE_MAX,
   BUFFER_ROWS,
   gridContainer, gridSpacer, gridViewport,
@@ -763,6 +766,72 @@ export function removeEntriesByPaths(pathsToRemove) {
 
   selectedIndices.clear();
 
+  fullReset();
+}
+
+/**
+ * Remove Edit Dataset triplets by index without rescanning all 3 folders.
+ * Re-indexes remaining triplets and updates path/slot lookup caches in place.
+ */
+export function removeTripletEntriesByIndices(indicesToRemove) {
+  const removeSet = new Set(indicesToRemove);
+  const oldLen = entries.length;
+  if (oldLen === 0 || removeSet.size === 0) return;
+
+  const remaining = [];
+  const remainingPaths = new Set();
+  const removedPaths = new Set();
+
+  for (let i = 0; i < oldLen; i += 1) {
+    const entry = entries[i];
+    const targetSet = removeSet.has(i) ? removedPaths : remainingPaths;
+    if (entry?.slots) {
+      for (const slot of EDIT_DATASET_SLOTS) {
+        const p = entry.slots[slot]?.path;
+        if (p) targetSet.add(p);
+      }
+    }
+    if (!removeSet.has(i)) {
+      remaining.push(entry);
+    }
+  }
+
+  if (remaining.length === oldLen) return;
+
+  for (const p of removedPaths) {
+    if (!remainingPaths.has(p)) {
+      thumbPathsByPath.delete(p);
+      thumbDimsByPath.delete(p);
+      editDatasetLoadedPaths.delete(p);
+    }
+  }
+
+  entries.length = 0;
+  tripletSlotIndexByPath.clear();
+  let incompleteCount = 0;
+
+  for (let i = 0; i < remaining.length; i += 1) {
+    const t = remaining[i];
+    t.index = i;
+    entries.push(t);
+    if (!t.complete) incompleteCount += 1;
+    if (t.slots) {
+      for (const slot of EDIT_DATASET_SLOTS) {
+        const p = t.slots[slot]?.path;
+        if (!p) continue;
+        let list = tripletSlotIndexByPath.get(p);
+        if (!list) {
+          list = [];
+          tripletSlotIndexByPath.set(p, list);
+        }
+        list.push({ tripletIndex: i, slot });
+      }
+    }
+  }
+
+  setEditDatasetTotalImages(remainingPaths.size);
+  setEditDatasetIncompleteCount(incompleteCount);
+  selectedIndices.clear();
   fullReset();
 }
 

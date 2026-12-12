@@ -6,7 +6,7 @@ import {
 } from './state.js';
 import { columns, cellBlockHeight, visibleCells, syncVisibleCaptionInputsFromState } from './grid.js';
 import { EDIT_DATASET_SLOT_SHORT } from './editDatasetMatching.js';
-import { runDeleteForPaths } from './contextMenu.js';
+import { runDeleteForPaths, runDeleteForTriplets } from './contextMenu.js';
 
 let root;
 let img;
@@ -427,14 +427,26 @@ function updateCounter() {
 async function deleteCurrentImage() {
   if (currentIndex < 0) return;
   const entry = entries[currentIndex];
-  if (!entry?.path || entry.isTriplet) return;
+  if (!entry) return;
   // Drop any pending caption edit for the image being deleted so flushCaption()
   // doesn't rewrite its sidecar after removal.
   if (captionDebounce) {
     clearTimeout(captionDebounce);
     captionDebounce = null;
   }
+  const savedCaptionPath = captionEditPath;
   captionEditPath = null;
+  if (entry.isTriplet) {
+    const deleted = await runDeleteForTriplets([currentIndex]);
+    if (deleted) {
+      viewerAdvanceAfterDelete();
+    } else {
+      captionEditPath = savedCaptionPath;
+      if (isOpen()) root.focus({ preventScroll: true });
+    }
+    return;
+  }
+  if (!entry.path) return;
   // Reuse the shared confirm-modal + delete flow, then advance the viewer.
   await runDeleteForPaths([entry.path]);
   viewerAdvanceAfterDelete();
@@ -472,9 +484,15 @@ export function closeViewerIfOpen() {
  */
 export function viewerAdvanceAfterDelete() {
   if (!isOpen()) return;
+  if (captionDebounce) {
+    clearTimeout(captionDebounce);
+    captionDebounce = null;
+  }
+  captionEditPath = null;
   if (entries.length === 0) { closeImageViewer(); return; }
   if (currentIndex >= entries.length) currentIndex = entries.length - 1;
   showImage(currentIndex);
+  root.focus({ preventScroll: true });
 }
 
 function closeImageViewer() {
@@ -570,7 +588,6 @@ function openImageViewer(index) {
       if (cropMode) exitCrop();
       else closeImageViewer();
     } else if ((e.key === 'x' || e.key === 'X') && !cropMode) {
-      if (isTripletEntry()) return;
       e.preventDefault();
       deleteCurrentImage();
     } else if (e.key === 'c' || e.key === 'C') {
