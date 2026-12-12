@@ -124,20 +124,32 @@ export function initSidePanelContent() {
     <div class="panel-utility-card">
       <h3 class="panel-check-subheader">Prefix / Suffix</h3>
       <div class="panel-row" id="affix-scope-row" hidden>
-        <label class="panel-field-label" for="affix-scope">Apply to</label>
-        <select id="affix-scope" class="panel-input" autocomplete="off">
-          <option value="all" selected>All images</option>
-          <option value="control1">Only Control 1</option>
-          <option value="control2">Only Control 2</option>
-          <option value="target">Only Target</option>
-        </select>
+        <label class="panel-field-label" for="affix-scope-trigger">Apply to</label>
+        <div class="panel-select-wrap">
+          <button type="button" class="panel-select-trigger" id="affix-scope-trigger" aria-haspopup="listbox" aria-expanded="false">
+            <span class="panel-select-value"></span>
+          </button>
+          <select id="affix-scope" class="panel-select-native" autocomplete="off" tabindex="-1">
+            <option value="all" selected>All images</option>
+            <option value="control1">Only Control 1</option>
+            <option value="control2">Only Control 2</option>
+            <option value="target">Only Target</option>
+          </select>
+          <div class="panel-select-dropdown" role="listbox" hidden></div>
+        </div>
       </div>
       <div class="panel-row">
-        <label class="panel-field-label" for="affix-operation">Operation</label>
-        <select id="affix-operation" class="panel-input" autocomplete="off">
-          <option value="add" selected>Add</option>
-          <option value="remove">Remove</option>
-        </select>
+        <label class="panel-field-label" for="affix-operation-trigger">Operation</label>
+        <div class="panel-select-wrap">
+          <button type="button" class="panel-select-trigger" id="affix-operation-trigger" aria-haspopup="listbox" aria-expanded="false">
+            <span class="panel-select-value"></span>
+          </button>
+          <select id="affix-operation" class="panel-select-native" autocomplete="off" tabindex="-1">
+            <option value="add" selected>Add</option>
+            <option value="remove">Remove</option>
+          </select>
+          <div class="panel-select-dropdown" role="listbox" hidden></div>
+        </div>
       </div>
       <div class="panel-row">
         <label class="panel-field-label" for="affix-prefix">Prefix</label>
