@@ -11,16 +11,22 @@ import {
   clearAllVerifyFlags,
   verifyFlaggedPaths,
   verifyReasons,
+  autocaptionAutoCollapse,
 } from './state.js';
 import { syncVisibleCaptionInputsFromState, refreshVisibleVerifyFlags } from './grid.js';
 
-let dockOpen = false;
+let dockOpen = true;
+let capsuleMode = 'utilities';
+let activeUtilTab = 'convert';
 let autocaptionDockPreferredOpen = false;
 let serverPort = 8090;
 let serverReady = false;
 let serverStarting = false;
+let runActive = false;
 let runCancelled = false;
 let activeContextSize = null;
+let activeTab = 'caption';
+let hasCustomStatus = false;
 
 const PATH_KEYS = {
   llama: 'crz-imagekit-llama-dir',
@@ -49,8 +55,16 @@ const SERVER_RETRY_BACKOFF_MS = 0;
 function ui() {
   return {
     dock: document.getElementById('autocaption-dock'),
+    panel: document.getElementById('autocaption-panel'),
     toggleBtn: document.getElementById('btn-autocaption'),
     status: document.getElementById('auto-caption-status'),
+    statusDot: document.getElementById('ac-status-dot'),
+    statusBtn: document.getElementById('ac-capsule-status-btn'),
+    progressWrap: document.getElementById('ac-capsule-progress'),
+    progressFill: document.getElementById('ac-capsule-progress-fill'),
+    quickCaptionBtn: document.getElementById('ac-quick-caption'),
+    quickStopBtn: document.getElementById('ac-quick-stop'),
+    logDot: document.getElementById('ac-log-dot'),
     runBtn: document.getElementById('auto-caption-run-btn'),
     verifyBtn: document.getElementById('auto-caption-verify-btn'),
     cancelBtn: document.getElementById('auto-caption-cancel-btn'),
@@ -72,10 +86,249 @@ function ui() {
     serverToggleBtn: document.getElementById('server-toggle-btn'),
     serverCancelBtn: document.getElementById('server-cancel-btn'),
     minimizeBtn: document.getElementById('autocaption-minimize-btn'),
+    modeToggleBtn: document.getElementById('capsule-mode-toggle'),
+    acModeDot: document.getElementById('capsule-ac-dot'),
+    utilLogDot: document.getElementById('util-log-dot'),
     vramWrap: document.getElementById('vram-bar-wrap'),
     vramLabel: document.getElementById('vram-label'),
     vramFill: document.getElementById('vram-bar-fill'),
   };
+}
+
+function positionTabIndicator(instant = false) {
+  const tabsEl = document.getElementById('ac-tabs');
+  if (!tabsEl) return;
+  const indicator = tabsEl.querySelector('.ac-tabs-indicator');
+  const activeBtn = tabsEl.querySelector('.ac-tab.is-active');
+  if (!indicator || !activeBtn || activeBtn.offsetWidth === 0) return;
+  if (instant) indicator.style.transition = 'none';
+  indicator.style.width = `${activeBtn.offsetWidth}px`;
+  indicator.style.transform = `translateX(${activeBtn.offsetLeft - 2}px)`;
+  if (instant) {
+    indicator.offsetHeight;
+    indicator.style.transition = '';
+  }
+}
+
+function setActiveTab(tabName, instant = false) {
+  activeTab = tabName;
+  document.querySelectorAll('#ac-tabs .ac-tab').forEach((btn) => {
+    const isAct = btn.dataset.acTab === tabName;
+    btn.classList.toggle('is-active', isAct);
+    btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+  });
+  document.querySelectorAll('.ac-pane[data-ac-pane]').forEach((pane) => {
+    pane.classList.toggle('is-active', pane.dataset.acPane === tabName);
+  });
+  if (tabName === 'log') {
+    const { logDot, terminal } = ui();
+    if (logDot) {
+      logDot.hidden = true;
+      logDot.classList.remove('is-error');
+    }
+    if (terminal && terminalAutoScroll) {
+      requestAnimationFrame(() => { terminal.scrollTop = terminal.scrollHeight; });
+    }
+  }
+  requestAnimationFrame(() => positionTabIndicator(instant));
+}
+
+function positionUtilTabIndicator(instant = false) {
+  const tabsEl = document.getElementById('util-tabs');
+  if (!tabsEl) return;
+  const indicator = tabsEl.querySelector('.util-tabs-indicator');
+  const activeBtn = tabsEl.querySelector('.util-tab.is-active');
+  if (!indicator || !activeBtn || activeBtn.offsetWidth === 0) return;
+  if (instant) indicator.style.transition = 'none';
+  indicator.style.width = `${activeBtn.offsetWidth}px`;
+  indicator.style.transform = `translateX(${activeBtn.offsetLeft - 2}px)`;
+  if (instant) {
+    indicator.offsetHeight;
+    indicator.style.transition = '';
+  }
+}
+
+function setActiveUtilTab(tabName, { expand = true, instant = false } = {}) {
+  const { panel, utilLogDot } = ui();
+  const wasMinimized = panel?.classList.contains('autocaption-panel--minimized');
+  const sameTab = activeUtilTab === tabName;
+  activeUtilTab = tabName;
+
+  document.querySelectorAll('#util-tabs .util-tab').forEach((btn) => {
+    const isAct = btn.dataset.utilTab === tabName;
+    btn.classList.toggle('is-active', isAct);
+    btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+  });
+  document.querySelectorAll('#utilities-drawer .util-pane[data-util-pane]').forEach((pane) => {
+    pane.classList.toggle('is-active', pane.dataset.utilPane === tabName);
+  });
+
+  if (tabName === 'log' && utilLogDot) {
+    utilLogDot.hidden = true;
+  }
+
+  if (expand) {
+    if (!wasMinimized && sameTab) {
+      setPanelMinimized(true);
+    } else {
+      setPanelMinimized(false);
+    }
+  }
+  requestAnimationFrame(() => positionUtilTabIndicator(instant || wasMinimized));
+}
+
+export function setCapsuleMode(nextMode, { expand = null } = {}) {
+  const { panel, modeToggleBtn } = ui();
+  if (!panel) return;
+  const target = nextMode === 'autocaption' ? 'autocaption' : 'utilities';
+  capsuleMode = target;
+  panel.dataset.capsuleMode = target;
+
+  const isAc = target === 'autocaption';
+  if (modeToggleBtn) {
+    const label = isAc ? 'Switch to Utilities' : 'Switch to Autocaption';
+    modeToggleBtn.setAttribute('data-tooltip', label);
+    modeToggleBtn.setAttribute('aria-label', label);
+  }
+
+  if (expand === true) {
+    setPanelMinimized(false);
+  } else if (expand === false) {
+    setPanelMinimized(true);
+  }
+
+  if (isAc) {
+    const paths = getSavedPaths();
+    const hasPaths = !!(paths.llamaDir && paths.modelPath && paths.mmprojPath);
+    if (!hasPaths) {
+      setActiveTab('model', true);
+      setPanelMinimized(false);
+    }
+    updateServerStatusUI();
+    startVramPolling();
+    requestAnimationFrame(() => positionTabIndicator(true));
+  } else {
+    if (!serverReady && !serverStarting && !runActive) stopVramPolling();
+    requestAnimationFrame(() => positionUtilTabIndicator(true));
+  }
+  syncCapsuleModeDot();
+}
+
+export function openUtilitiesLogTab() {
+  const { panel } = ui();
+  if (!panel) return;
+  if (!dockOpen) applyAutocaptionDockOpen(true);
+  if (capsuleMode !== 'utilities') {
+    setCapsuleMode('utilities', { expand: false });
+  }
+  setActiveUtilTab('log', { expand: false, instant: true });
+  setPanelMinimized(false);
+  requestAnimationFrame(() => positionUtilTabIndicator(true));
+}
+
+export function setUtilitiesLogNotice(show = true) {
+  const { panel, utilLogDot } = ui();
+  if (!utilLogDot) return;
+  const logVisible = capsuleMode === 'utilities'
+    && activeUtilTab === 'log'
+    && panel
+    && !panel.classList.contains('autocaption-panel--minimized');
+  if (logVisible) {
+    utilLogDot.hidden = true;
+    return;
+  }
+  utilLogDot.hidden = !show;
+}
+
+function syncCapsuleModeDot() {
+  const { acModeDot } = ui();
+  if (!acModeDot) return;
+  const acBusy = serverReady || serverStarting || runActive;
+  acModeDot.hidden = !(capsuleMode === 'utilities' && acBusy);
+}
+
+function setPanelMinimized(minimized) {
+  const { panel } = ui();
+  if (!panel) return;
+  panel.classList.toggle('autocaption-panel--minimized', minimized);
+  if (!minimized) {
+    requestAnimationFrame(() => {
+      if (capsuleMode === 'autocaption') positionTabIndicator(true);
+      else positionUtilTabIndicator(true);
+    });
+  }
+}
+
+function setLogNotice(isError = false) {
+  if (activeTab === 'log') return;
+  const { logDot } = ui();
+  if (!logDot) return;
+  logDot.hidden = false;
+  logDot.classList.toggle('is-error', isError);
+}
+
+function setRunProgress(active, current = 0, total = 0) {
+  const { progressWrap, progressFill } = ui();
+  if (!progressWrap || !progressFill) return;
+  progressWrap.classList.toggle('is-active', active);
+  if (!active || total <= 0) {
+    progressFill.style.width = '0%';
+    return;
+  }
+  const pct = Math.max(2, Math.min(100, (current / total) * 100));
+  progressFill.style.width = `${pct.toFixed(1)}%`;
+}
+
+function setStatusText(text, state = null) {
+  const { status, statusDot } = ui();
+  hasCustomStatus = Boolean(text);
+  if (status) status.textContent = text;
+  if (statusDot && state) statusDot.dataset.state = state;
+}
+
+function shortModelName(modelPath) {
+  if (!modelPath) return '';
+  return modelPath.replace(/^.*[\\/]/, '').replace(/\.gguf$/i, '');
+}
+
+function syncIdleCapsuleStatus() {
+  if (runActive || hasCustomStatus) return;
+  const { status, statusDot } = ui();
+  const paths = getSavedPaths();
+  const hasPaths = !!(paths.llamaDir && paths.modelPath && paths.mmprojPath);
+  const name = shortModelName(paths.modelPath);
+
+  if (serverStarting) {
+    if (status) status.textContent = 'Loading model…';
+    if (statusDot) statusDot.dataset.state = 'starting';
+    return;
+  }
+  if (serverReady) {
+    if (status) status.textContent = name ? `${name} · Ready` : 'Model loaded · Ready';
+    if (statusDot) statusDot.dataset.state = 'ready';
+    return;
+  }
+  if (!hasPaths) {
+    if (status) status.textContent = 'Autocaption · Select model';
+    if (statusDot) statusDot.dataset.state = 'idle';
+    return;
+  }
+  if (status) status.textContent = name ? `${name} · Standby` : 'Autocaption · Standby';
+  if (statusDot) statusDot.dataset.state = 'idle';
+}
+
+function syncQuickRunButtons() {
+  const { quickCaptionBtn, quickStopBtn } = ui();
+  const paths = getSavedPaths();
+  const hasPaths = !!(paths.llamaDir && paths.modelPath && paths.mmprojPath);
+  if (quickCaptionBtn) {
+    quickCaptionBtn.classList.toggle('autocaption-hidden', runActive);
+    quickCaptionBtn.disabled = !hasPaths || serverStarting;
+  }
+  if (quickStopBtn) {
+    quickStopBtn.classList.toggle('autocaption-hidden', !runActive);
+  }
+  syncCapsuleModeDot();
 }
 
 let terminalAutoScroll = true;
@@ -101,20 +354,23 @@ function initTerminalScrollTracking() {
 function applyAutocaptionDockOpen(open) {
   const { dock, toggleBtn } = ui();
   if (!dock) return;
-  dockOpen = open;
-  dock.classList.toggle('autocaption-dock--open', open);
-  dock.setAttribute('aria-hidden', open ? 'false' : 'true');
-  toggleBtn?.setAttribute('aria-expanded', open ? 'true' : 'false');
-  toggleBtn?.setAttribute('aria-pressed', open ? 'true' : 'false');
-  if (open) updateServerStatusUI();
+  dockOpen = !!open;
+  dock.classList.toggle('autocaption-dock--open', dockOpen);
+  dock.setAttribute('aria-hidden', dockOpen ? 'false' : 'true');
+  toggleBtn?.setAttribute('aria-expanded', dockOpen ? 'true' : 'false');
+  toggleBtn?.setAttribute('aria-pressed', dockOpen ? 'true' : 'false');
+  if (dockOpen && capsuleMode === 'autocaption') {
+    startVramPolling();
+    requestAnimationFrame(() => positionTabIndicator(true));
+  } else if (dockOpen) {
+    requestAnimationFrame(() => positionUtilTabIndicator(true));
+  } else if (!serverReady && !serverStarting && !runActive) {
+    stopVramPolling();
+  }
 }
 
 export function toggleAutocaptionDock() {
-  const next = !dockOpen;
-  autocaptionDockPreferredOpen = next;
-  applyAutocaptionDockOpen(next);
-  if (next) startVramPolling();
-  else stopVramPolling();
+  applyAutocaptionDockOpen(!dockOpen);
 }
 
 function getSavedPaths() {
@@ -147,8 +403,8 @@ function updatePathDisplays() {
     const isMuse = /muse[-_]glimmer/i.test(model || '');
     thinkingToggle.disabled = isMuse;
     thinkingToggle.checked = isMuse || localStorage.getItem(PATH_KEYS.thinking) === '1';
-    const label = thinkingToggle.closest('label')?.querySelector('span');
-    if (label) label.textContent = isMuse ? 'Thinking (always enabled for Muse)' : 'Thinking';
+    const label = document.getElementById('auto-caption-thinking-label');
+    if (label) label.textContent = isMuse ? 'Thinking (always on for Muse)' : 'Thinking';
   }
   if (mmprojPath) {
     mmprojPath.textContent = mmproj ? (mmproj.replace(/^.*[\\/]/, '') || mmproj) : 'Not set';
@@ -213,21 +469,27 @@ function updateServerStatusUI() {
   if (serverReady) {
     serverToggleBtn.textContent = 'Stop Server';
     serverToggleBtn.disabled = false;
-    if (runBtn) runBtn.disabled = !hasPaths;
-    if (verifyBtn) verifyBtn.disabled = !hasPaths;
+    if (runBtn) runBtn.disabled = !hasPaths || runActive;
+    if (verifyBtn) verifyBtn.disabled = !hasPaths || runActive;
+    syncQuickRunButtons();
+    syncIdleCapsuleStatus();
     return;
   }
   if (serverStarting) {
-    serverToggleBtn.textContent = 'Starting Server...';
+    serverToggleBtn.textContent = 'Starting…';
     serverToggleBtn.disabled = true;
     if (runBtn) runBtn.disabled = true;
     if (verifyBtn) verifyBtn.disabled = true;
+    syncQuickRunButtons();
+    syncIdleCapsuleStatus();
     return;
   }
   serverToggleBtn.textContent = 'Start Server';
   serverToggleBtn.disabled = false;
-  if (runBtn) runBtn.disabled = !hasPaths;
-  if (verifyBtn) verifyBtn.disabled = !hasPaths;
+  if (runBtn) runBtn.disabled = !hasPaths || runActive;
+  if (verifyBtn) verifyBtn.disabled = !hasPaths || runActive;
+  syncQuickRunButtons();
+  syncIdleCapsuleStatus();
 }
 
 async function ensureServerRunning() {
@@ -246,11 +508,12 @@ async function ensureServerRunning() {
     return false;
   }
 
-  const { status, ctxInput } = ui();
+  const { ctxInput } = ui();
   const contextSize = snapContextSize(ctxInput?.value || CTX_DEFAULT);
   serverStarting = true;
+  hasCustomStatus = false;
   updateServerStatusUI();
-  if (status) status.textContent = 'Loading model...';
+  setStatusText('Loading model onto GPU…', 'starting');
   appendLog('Loading model onto GPU...');
 
   try {
@@ -267,9 +530,9 @@ async function ensureServerRunning() {
     serverReady = true;
     serverStarting = false;
     activeContextSize = contextSize;
+    hasCustomStatus = false;
     updateServerStatusUI();
     updateCtxRestartHint();
-    if (status) status.textContent = 'Model loaded.';
     appendLog(`Model loaded on GPU. (ctx: ${contextSize})`);
     return true;
   } catch (error) {
@@ -278,10 +541,11 @@ async function ensureServerRunning() {
     updateServerStatusUI();
     const msg = String(error);
     if (/cancel/i.test(msg)) {
-      if (status) status.textContent = 'Server start cancelled.';
+      setStatusText('Server start cancelled.', 'idle');
       appendLog('Server start cancelled.');
     } else {
-      if (status) status.textContent = 'Model load failed.';
+      setStatusText('Model load failed — check Log', 'error');
+      setLogNotice(true);
       appendLog(`Model failed to load:\n${msg}`);
     }
     return false;
@@ -297,6 +561,7 @@ async function stopServer() {
   serverReady = false;
   serverStarting = false;
   activeContextSize = null;
+  hasCustomStatus = false;
   updateServerStatusUI();
   updateCtxRestartHint();
 }
@@ -369,9 +634,14 @@ async function runAutocaption() {
     }
   }
 
+  runActive = true;
   runBtn.disabled = true;
   cancelBtn.classList.remove('autocaption-hidden');
   runCancelled = false;
+  syncQuickRunButtons();
+  setPanelMinimized(true);
+  setRunProgress(true, 0, target.items.length);
+  setStatusText(`Preparing ${target.items.length} image${target.items.length !== 1 ? 's' : ''}…`, 'running');
   const prompt = getPrompt();
 
   appendLog('--- Run started ---');
@@ -382,10 +652,14 @@ async function runAutocaption() {
 
   const useServer = await ensureServerRunning();
   if (!useServer) {
-    status.textContent = 'Server unavailable.';
+    runActive = false;
+    setRunProgress(false);
+    setStatusText('Server unavailable — check Log', 'error');
+    setLogNotice(true);
     appendLog('Server unavailable.');
     runBtn.disabled = false;
     cancelBtn.classList.add('autocaption-hidden');
+    syncQuickRunButtons();
     return;
   }
   appendLog('Using server mode - model is cached in memory.');
@@ -397,16 +671,18 @@ async function runAutocaption() {
   try {
     for (let i = 0; i < target.items.length; i += 1) {
       if (runCancelled) {
-        status.textContent = `Cancelled after ${completed}/${target.items.length} images.`;
+        setStatusText(`Cancelled after ${completed}/${target.items.length} images.`, serverReady ? 'ready' : 'idle');
         appendLog(`Cancelled by user after ${completed} images.`);
         break;
       }
       const entry = target.items[i];
       if (uncaptionedOnly && getCaptionForPath(entry.path).trim()) {
         appendLog(`[${i + 1}/${target.items.length}] ${entry.filename} — skipped (caption added during run)`);
+        setRunProgress(true, i + 1, target.items.length);
         continue;
       }
-      status.textContent = `Captioning ${i + 1}/${target.items.length} — ${entry.filename}`;
+      setStatusText(`Captioning ${i + 1}/${target.items.length} · ${entry.filename}`, 'running');
+      setRunProgress(true, i, target.items.length);
       appendLog(`[${i + 1}/${target.items.length}] ${entry.filename}`);
 
       if (i > 0) {
@@ -421,6 +697,7 @@ async function runAutocaption() {
         const msg = String(err?.message || err || '');
         if (msg.includes('exceed_context_size') || msg.includes('exceeds the available context size')) {
           appendLog(`  -> SKIPPED (image too large for current context size, increase it and retry)`);
+          setRunProgress(true, i + 1, target.items.length);
           continue;
         }
         throw err;
@@ -428,6 +705,7 @@ async function runAutocaption() {
 
       if (uncaptionedOnly && getCaptionForPath(entry.path).trim()) {
         appendLog('  -> SKIPPED (caption added during run)');
+        setRunProgress(true, i + 1, target.items.length);
         continue;
       }
 
@@ -439,19 +717,26 @@ async function runAutocaption() {
       }
       syncVisibleCaptionInputsFromState();
       completed += 1;
+      setRunProgress(true, i + 1, target.items.length);
       const sec = ((Date.now() - imageStart) / 1000).toFixed(1);
       appendLog(`  -> OK (${sec}s)`);
       await new Promise((r) => requestAnimationFrame(r));
     }
   } catch (error) {
-    status.textContent = `Error after ${completed}/${target.items.length}: ${String(error)}`;
+    runActive = false;
+    setRunProgress(false);
+    setStatusText(`Error after ${completed}/${target.items.length} — check Log`, 'error');
+    setLogNotice(true);
     appendLog(`Error: ${String(error)}`);
     runBtn.disabled = false;
     cancelBtn.classList.add('autocaption-hidden');
+    syncQuickRunButtons();
     startVramPolling();
     return;
   }
 
+  runActive = false;
+  setRunProgress(false);
   startVramPolling();
 
   if (!runCancelled) {
@@ -459,11 +744,12 @@ async function runAutocaption() {
     const avgTime = completed > 0
       ? ((Date.now() - start) / 1000 / completed).toFixed(1)
       : '?';
-    status.textContent = `Done. Captioned ${completed} image${completed !== 1 ? 's' : ''} in ${elapsed}s (avg ${avgTime}s/img).`;
+    setStatusText(`Done · ${completed} img${completed !== 1 ? 's' : ''} in ${elapsed}s (${avgTime}s/img)`, serverReady ? 'ready' : 'idle');
     appendLog(`Done. Captioned ${completed} image(s) in ${elapsed}s (avg ${avgTime}s/image).`);
   }
   runBtn.disabled = false;
   cancelBtn.classList.add('autocaption-hidden');
+  syncQuickRunButtons();
 }
 
 const DEFAULT_VERIFY_PROMPT = `You are a caption accuracy checker. You will be shown an image and a caption that was written to describe it.
@@ -524,10 +810,15 @@ async function runVerifyCaptions() {
     return;
   }
 
+  runActive = true;
   runBtn.disabled = true;
   verifyBtn.disabled = true;
   cancelBtn.classList.remove('autocaption-hidden');
   runCancelled = false;
+  syncQuickRunButtons();
+  setPanelMinimized(true);
+  setRunProgress(true, 0, itemsWithCaptions.length);
+  setStatusText(`Verifying ${itemsWithCaptions.length} captions…`, 'running');
 
   const autofix = document.getElementById('auto-caption-autofix')?.checked ?? false;
 
@@ -537,11 +828,15 @@ async function runVerifyCaptions() {
 
   const useServer = await ensureServerRunning();
   if (!useServer) {
-    status.textContent = 'Server unavailable.';
+    runActive = false;
+    setRunProgress(false);
+    setStatusText('Server unavailable — check Log', 'error');
+    setLogNotice(true);
     appendLog('Server unavailable.');
     runBtn.disabled = false;
     verifyBtn.disabled = false;
     cancelBtn.classList.add('autocaption-hidden');
+    syncQuickRunButtons();
     return;
   }
 
@@ -555,13 +850,14 @@ async function runVerifyCaptions() {
   try {
     for (let i = 0; i < itemsWithCaptions.length; i += 1) {
       if (runCancelled) {
-        status.textContent = `Verify cancelled after ${completed}/${itemsWithCaptions.length}. Flagged: ${flagged}`;
+        setStatusText(`Verify cancelled (${completed}/${itemsWithCaptions.length} · ${flagged} flagged)`, serverReady ? 'ready' : 'idle');
         appendLog(`Cancelled after ${completed} images. Flagged: ${flagged}`);
         break;
       }
       const entry = itemsWithCaptions[i];
       const caption = getCaptionForPath(entry.path);
-      status.textContent = `Verifying ${i + 1}/${itemsWithCaptions.length} — ${entry.filename}`;
+      setStatusText(`Verifying ${i + 1}/${itemsWithCaptions.length} · ${entry.filename}`, 'running');
+      setRunProgress(true, i, itemsWithCaptions.length);
 
       const prompt = getVerifyPrompt().replace('{CAPTION}', caption);
 
@@ -577,7 +873,7 @@ async function runVerifyCaptions() {
         appendLog(`[${i + 1}/${itemsWithCaptions.length}] ${entry.filename} — FAIL: ${reason}`);
 
         if (autofix) {
-          status.textContent = `Fixing ${i + 1}/${itemsWithCaptions.length} — ${entry.filename}`;
+          setStatusText(`Fixing ${i + 1}/${itemsWithCaptions.length} · ${entry.filename}`, 'running');
           const fixPrompt = `Here is a caption that was written for this image:\n"${caption}"\n\nThe following issue was identified: ${reason}\n\nRewrite the caption to fix this issue. Keep the same style, length, and detail level. Only fix what was wrong. Output ONLY the corrected caption, nothing else.`;
           const fixedCaption = await runCaptionViaServer(entry.path, fixPrompt);
           if (fixedCaption && fixedCaption.trim().length > 0) {
@@ -596,31 +892,39 @@ async function runVerifyCaptions() {
       }
 
       completed += 1;
+      setRunProgress(true, i + 1, itemsWithCaptions.length);
       refreshVisibleVerifyFlags();
       const sec = ((Date.now() - imageStart) / 1000).toFixed(1);
       appendLog(`  (${sec}s)`);
       await new Promise((r) => requestAnimationFrame(r));
     }
   } catch (error) {
-    status.textContent = `Verify error after ${completed}: ${String(error)}`;
+    runActive = false;
+    setRunProgress(false);
+    setStatusText(`Verify error after ${completed} — check Log`, 'error');
+    setLogNotice(true);
     appendLog(`Error: ${String(error)}`);
     runBtn.disabled = false;
     verifyBtn.disabled = false;
     cancelBtn.classList.add('autocaption-hidden');
+    syncQuickRunButtons();
     startVramPolling();
     return;
   }
 
+  runActive = false;
+  setRunProgress(false);
   startVramPolling();
 
   if (!runCancelled) {
     const elapsed = ((Date.now() - start) / 1000).toFixed(1);
-    status.textContent = `Verify done. ${flagged} flagged out of ${completed} in ${elapsed}s.`;
+    setStatusText(`Verify done · ${flagged} flagged / ${completed} in ${elapsed}s`, serverReady ? 'ready' : 'idle');
     appendLog(`Verify done. ${flagged} flagged / ${completed} checked in ${elapsed}s.`);
   }
   runBtn.disabled = false;
   verifyBtn.disabled = false;
   cancelBtn.classList.add('autocaption-hidden');
+  syncQuickRunButtons();
 }
 
 let vramInterval = null;
@@ -632,7 +936,9 @@ async function updateVram() {
     const used = Number(gpu.used_mb || 0);
     const total = Number(gpu.total_mb || 0);
     const pct = total > 0 ? (used / total) * 100 : 0;
-    vramLabel.textContent = `VRAM ${used} / ${total} MB`;
+    const usedGb = (used / 1024).toFixed(1);
+    const totalGb = (total / 1024).toFixed(0);
+    vramLabel.textContent = `${usedGb}/${totalGb}G`;
     vramFill.style.width = `${pct.toFixed(1)}%`;
     vramFill.classList.remove('warn', 'critical');
     if (pct >= 90) vramFill.classList.add('critical');
@@ -790,7 +1096,7 @@ function initBindings() {
     }
   });
 
-  const { verifyCancelBtn, minimizeBtn } = ui();
+  const { verifyCancelBtn, minimizeBtn, statusBtn, quickCaptionBtn, quickStopBtn, modeToggleBtn } = ui();
   verifyCancelBtn?.addEventListener('click', async () => {
     runCancelled = true;
     try {
@@ -800,9 +1106,41 @@ function initBindings() {
     }
   });
 
-  minimizeBtn?.addEventListener('click', () => {
-    const panel = document.querySelector('.autocaption-panel');
-    if (panel) panel.classList.toggle('autocaption-panel--minimized');
+  quickCaptionBtn?.addEventListener('click', runAutocaption);
+  quickStopBtn?.addEventListener('click', async () => {
+    runCancelled = true;
+    try {
+      await invoke('cancel_llama_caption');
+    } catch {
+      // noop
+    }
+  });
+
+  const toggleExpand = () => {
+    const { panel } = ui();
+    if (!panel) return;
+    setPanelMinimized(!panel.classList.contains('autocaption-panel--minimized'));
+  };
+
+  minimizeBtn?.addEventListener('click', toggleExpand);
+  statusBtn?.addEventListener('click', toggleExpand);
+
+  modeToggleBtn?.addEventListener('click', () => {
+    const next = capsuleMode === 'utilities' ? 'autocaption' : 'utilities';
+    autocaptionDockPreferredOpen = next === 'autocaption';
+    setCapsuleMode(next);
+  });
+
+  document.querySelectorAll('#util-tabs .util-tab').forEach((btn) => {
+    btn.addEventListener('click', () => setActiveUtilTab(btn.dataset.utilTab, { expand: true }));
+  });
+
+  document.querySelectorAll('#ac-tabs .ac-tab').forEach((btn) => {
+    btn.addEventListener('click', () => setActiveTab(btn.dataset.acTab, false));
+  });
+  window.addEventListener('resize', () => {
+    positionTabIndicator(true);
+    positionUtilTabIndicator(true);
   });
 
   serverToggleBtn?.addEventListener('click', async () => {
@@ -862,16 +1200,8 @@ function hydrateStoredInputs() {
   }
 }
 
-export function syncAutocaptionDockWithCaptionMode(captionModeActive) {
-  if (!captionModeActive) {
-    applyAutocaptionDockOpen(false);
-    stopVramPolling();
-    return;
-  }
-  if (autocaptionDockPreferredOpen) {
-    applyAutocaptionDockOpen(true);
-    startVramPolling();
-  }
+export function syncAutocaptionDockWithCaptionMode() {
+  // Bottom bar is now toggled independently from the topbar and defaults to Utilities on launch.
 }
 
 const SERVER_LOG_SHOW = [
@@ -977,11 +1307,24 @@ export function initAutocaption() {
     }
   }
 
+  document.addEventListener('pointerdown', (event) => {
+    if (!autocaptionAutoCollapse || !dockOpen) return;
+    const { panel: activePanel } = ui();
+    if (!activePanel || activePanel.classList.contains('autocaption-panel--minimized')) return;
+    const target = event.target;
+    if (!(target instanceof Node)) return;
+    if (activePanel.contains(target)) return;
+    if (target.closest?.('#btn-autocaption, #settings-popover, #btn-settings, .panel-select-dropdown')) return;
+    setPanelMinimized(true);
+  }, true);
+
   document.getElementById('btn-autocaption')?.addEventListener('click', () => {
     toggleAutocaptionDock();
   });
   initBindings();
   hydrateStoredInputs();
+  setCapsuleMode('utilities', { expand: false });
+  applyAutocaptionDockOpen(true);
   refreshServerStatusFromBackend();
   initTerminalScrollTracking();
   listen('caption-log', (event) => {

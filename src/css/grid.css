@@ -18,8 +18,8 @@
   position: relative;
   overflow-y: auto;
   overflow-x: hidden;
-  background: var(--bg-panel-bg);
-  border: none;
+  background: transparent;
+  border: transparent;
   border-radius: 10px;
 }
 

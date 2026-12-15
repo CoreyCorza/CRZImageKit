@@ -50,6 +50,11 @@ function setMonitoringUi(running, paused) {
   els.status.classList.toggle('wd-status-on', running && !paused);
   els.status.classList.toggle('wd-status-paused', running && paused);
   els.hint?.classList.toggle('dim', running);
+  const dot = document.getElementById('header-watchdog-dot');
+  if (dot) {
+    dot.hidden = !running;
+    dot.classList.toggle('is-warn', Boolean(running && paused));
+  }
 }
 
 function renderFolders(paths, running) {

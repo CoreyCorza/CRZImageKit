@@ -15,7 +15,7 @@
   flex-shrink: 0;
   overflow: hidden;
   border-radius: 4px;
-  background: #00000010;
+  background: #00000000;
   width: 100%;
 }
 
@@ -59,18 +59,17 @@
   flex-shrink: 0;
   width: 100%;
   min-height: 0;
-  margin-top: 0;
+  margin-top: 2px;
   padding: 0;
   box-sizing: border-box;
-  /* Grey background lives on the wrap now; the textarea is transparent so the
-     highlight backdrop behind it can show through matched words. */
-  background: rgba(66, 66, 66, 0.719);
-  border-radius: 4px;
+  /* Hue-locked OKLCH caption surface from base.css */
+  background: var(--caption-bg);
+  border-radius: 5px;
   transition: background 0.15s ease;
 }
 
 .thumb-caption-wrap:focus-within {
-  background: rgba(77, 77, 77, 0.459);
+  background: var(--caption-bg-focus);
 }
 
 .thumb-caption-wrap[hidden] {
@@ -103,7 +102,7 @@
 }
 
 .thumb-caption-hl {
-  background: rgba(115, 99, 255, 0.5);
+  background: rgba(var(--accent-rgb), 0.42);
   color: transparent;
   border-radius: 2px;
 }
@@ -127,7 +126,7 @@
   user-select: text;
   -webkit-user-select: text;
   /* Transparent so the highlight backdrop shows through; grey lives on the wrap. */
-  background: transparent;
+  background: #292C3300;
   border: none;
   border-radius: 4px;
   resize: none;

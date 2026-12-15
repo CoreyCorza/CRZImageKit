@@ -4,16 +4,51 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CRZ ImageKit</title>
-  <style>html,body{background:#09090b url('/img/001.webp') center/cover no-repeat fixed}</style>
+  <style>html,body{background:#1a1b1f}</style>
   <link rel="stylesheet" href="/src/style.css">
 </head>
 <body style="opacity: 0;">
+  <canvas id="topo-bg" aria-hidden="true"></canvas>
 
   <div class="header">
-    <button id="btn-menu" class="menu-btn">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
-    </button>
+    <div class="header-left">
+      <div class="header-tool-group" role="group" aria-label="Quick tools">
+        <button type="button" id="btn-header-check" class="header-tool-btn" aria-label="Checks" aria-controls="check-popover" aria-expanded="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg>
+          <span class="header-tool-dot" id="header-check-dot" hidden></span>
+        </button>
+        <button type="button" id="btn-header-bookmarks" class="header-tool-btn" aria-label="Bookmarks" aria-controls="bookmarks-popover" aria-expanded="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          <span class="header-tool-dot" id="header-bookmarks-dot" hidden></span>
+        </button>
+        <button type="button" id="btn-header-watchdog" class="header-tool-btn" aria-label="Image Watchdog" aria-controls="watchdog-popover" aria-expanded="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span class="header-tool-dot" id="header-watchdog-dot" hidden></span>
+        </button>
+        <button type="button" id="btn-header-captions" class="header-tool-btn" aria-label="Captions Find &amp; Replace" aria-controls="captions-popover" aria-expanded="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span class="header-tool-dot" id="header-captions-dot" hidden></span>
+        </button>
+        <button type="button" id="btn-header-watermarks" class="header-tool-btn" aria-label="Watermark Detection" aria-controls="watermarks-popover" aria-expanded="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3-5 6-5 9 0s6 5 9 0"/><path d="M3 10c3-5 6-5 9 0s6 5 9 0"/></svg>
+          <span class="header-tool-dot" id="header-watermarks-dot" hidden></span>
+        </button>
+      </div>
+    </div>
     <div class="toolbar-wrap">
+      <div class="btn-group edit-dataset-group" id="edit-dataset-group">
+        <button type="button" id="btn-edit-dataset-toggle" class="toolbar-btn edit-dataset-toggle" aria-pressed="false" data-tooltip="Toggle 3-image Edit Dataset gallery">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="4" width="19" height="16" rx="2"/>
+            <line x1="9" y1="4" x2="9" y2="20"/>
+            <line x1="15" y1="4" x2="15" y2="20"/>
+          </svg>
+          <span>Edit Dataset</span>
+        </button>
+        <button type="button" id="btn-edit-dataset-menu" class="toolbar-btn edit-dataset-caret" aria-label="Edit Dataset folders" aria-haspopup="dialog" aria-expanded="false" aria-controls="edit-dataset-panel" data-tooltip="Configure Edit Dataset folders">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </div>
       <div class="toolbar">
         <div class="btn-group" id="btn-group">
           <button id="btn-open" class="toolbar-btn btn-group-main" type="button">
@@ -34,42 +69,46 @@
         </button>
         <div class="toolbar-count" id="image-count"></div>
       </div>
-    </div>
-    <div class="header-right" id="header-right">
-      <div class="btn-group edit-dataset-group" id="edit-dataset-group">
-        <button type="button" id="btn-edit-dataset-toggle" class="toolbar-btn edit-dataset-toggle" aria-pressed="false" data-tooltip="Toggle 3-image Edit Dataset gallery">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="2.5" y="4" width="19" height="16" rx="2"/>
-            <line x1="9" y1="4" x2="9" y2="20"/>
-            <line x1="15" y1="4" x2="15" y2="20"/>
+      <div class="header-tool-group header-capsule-toggle-group">
+        <button type="button" class="header-tool-btn" id="btn-autocaption" aria-label="Toggle bottom bar" aria-keyshortcuts="Shift+Space" aria-expanded="true" aria-pressed="true" aria-controls="autocaption-dock" data-tooltip="Toggle Bottom Bar (Shift+Space)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2"/>
+            <line x1="7" y1="16" x2="17" y2="16"/>
           </svg>
-          <span>Edit Dataset</span>
-        </button>
-        <button type="button" id="btn-edit-dataset-menu" class="toolbar-btn edit-dataset-caret" aria-label="Edit Dataset folders" aria-haspopup="dialog" aria-expanded="false" aria-controls="edit-dataset-panel" data-tooltip="Configure Edit Dataset folders">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
       </div>
+    </div>
+    <div class="header-right" id="header-right">
+      <nav class="header-tool-group header-tool-group--right" id="toolpanel" aria-label="Tools">
+        <button type="button" class="header-tool-btn tp-mode-toggle" id="btn-mode-select" aria-pressed="false" aria-label="Select mode: off" data-tooltip="Select Mode">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1" stroke-dasharray="4 2"/></svg>
+        </button>
+        <button type="button" class="header-tool-btn" id="btn-clear-selection" aria-label="Clear Selection" aria-keyshortcuts="Alt+A" data-tooltip="Clear Selection" disabled>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+        <button type="button" class="header-tool-btn" id="btn-select-all" aria-label="Select All" data-tooltip="Select All" disabled>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        </button>
+        <span class="header-tool-sep" aria-hidden="true"></span>
+        <button type="button" id="btn-caption" class="header-tool-btn btn-caption" aria-pressed="false" aria-label="Image captions: off" data-tooltip="Caption Mode">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        </button>
+        <button type="button" class="header-tool-btn" id="btn-remove-all-captions" aria-label="Remove all captions for loaded images" data-tooltip="Remove all captions" disabled>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        </button>
+        <span class="header-tool-sep" aria-hidden="true"></span>
+        <button type="button" id="btn-settings" class="header-tool-btn" aria-label="Settings" aria-controls="settings-popover" aria-expanded="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button type="button" id="btn-shortcuts" class="header-tool-btn" aria-label="Keyboard shortcuts" aria-describedby="shortcuts-popover">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 16h10"/></svg>
+        </button>
+      </nav>
     </div>
     <div class="progress-bar" id="progress-bar"></div>
   </div>
 
   <div class="app-content">
-    <aside class="side-panel" id="side-panel">
-      <div class="side-panel-inner" id="side-panel-inner">
-      </div>
-      <section class="task-log-panel" id="task-log-panel" aria-labelledby="task-log-panel-title">
-        <div class="task-log-panel-header">
-          <span id="task-log-panel-title" class="task-log-panel-title">Task log</span>
-          <button type="button" class="panel-task-clear" id="panel-task-clear" aria-label="Clear log">Clear</button>
-        </div>
-        <div class="panel-task-progress-wrap" id="panel-task-progress-wrap" hidden aria-hidden="true">
-          <div class="panel-task-progress"><div class="panel-task-progress-fill" id="panel-task-progress-fill"></div></div>
-        </div>
-        <div class="panel-task-log" id="panel-task-out" role="log" aria-live="polite"></div>
-      </section>
-      <div class="side-panel-handle" id="side-panel-handle"></div>
-    </aside>
-
     <div class="grid-workspace">
       <div class="grid-area" id="grid-area">
         <div class="grid-container" id="grid-container">
@@ -84,173 +123,218 @@
             <div class="empty-state-text">Open a folder to load images</div>
           </div>
         </div>
-        <div class="autocaption-dock" id="autocaption-dock" aria-hidden="true">
-          <div class="autocaption-panel">
-            <div class="autocaption-panel-main">
-              <header class="autocaption-panel-header">
-                <span>Autocaption</span>
-                <div class="autocaption-server-header-actions">
-                  <button type="button" id="server-cancel-btn" class="autocaption-server-btn autocaption-server-btn--cancel autocaption-hidden">
-                    Cancel
-                  </button>
-                  <button type="button" id="server-toggle-btn" class="autocaption-server-btn">
-                    Start Server
-                  </button>
-                </div>
-              </header>
-              <div class="autocaption-config-scroll">
-                <div class="autocaption-row">
-                  <span class="autocaption-label">llama.cpp folder</span>
-                  <button type="button" id="auto-caption-browse-llama" class="autocaption-browse">Browse</button>
-                  <span id="auto-caption-llama-path" class="autocaption-path">Not set</span>
-                </div>
-                <div class="autocaption-row">
-                  <span class="autocaption-label">Model (GGUF)</span>
-                  <button type="button" id="auto-caption-browse-model" class="autocaption-browse">Browse</button>
-                  <span id="auto-caption-model-path" class="autocaption-path">Not set</span>
-                </div>
-                <div class="autocaption-row">
-                  <span class="autocaption-label">Mmproj (GGUF)</span>
-                  <button type="button" id="auto-caption-browse-mmproj" class="autocaption-browse">Browse</button>
-                  <span id="auto-caption-mmproj-path" class="autocaption-path">Not set</span>
-                </div>
-                <div class="autocaption-row autocaption-checkbox-row">
-                  <label class="autocaption-checkbox-label">
-                    <input type="checkbox" id="auto-caption-vision-gpu" autocomplete="off">
-                    <span>Vision processor on GPU (restart server to apply)</span>
-                  </label>
-                </div>
-                <div class="autocaption-row">
-                  <span class="autocaption-label">Context size</span>
-                  <input type="range" id="auto-caption-ctx-slider" min="2048" max="32768" value="4096" step="256" autocomplete="off">
-                  <input type="number" id="auto-caption-ctx" min="2048" max="32768" value="4096" step="256" autocomplete="off">
-                  <span id="ctx-restart-hint" class="ctx-restart-hint autocaption-hidden">Restart server to apply</span>
-                </div>
-                <div class="autocaption-row autocaption-checkbox-row">
-                  <label class="autocaption-checkbox-label">
-                    <input type="checkbox" id="auto-caption-thinking" autocomplete="off">
-                    <span>Enable thinking (reasoning models — slower; reasoning is still stripped from captions)</span>
-                  </label>
-                </div>
-                <div class="autocaption-row autocaption-prompt-row">
-                  <span class="autocaption-label">Prompt</span>
-                  <textarea id="auto-caption-prompt" class="autocaption-prompt" rows="2" autocomplete="off" placeholder="Enter caption instructions...">Describe the content in the image</textarea>
-                </div>
-                <div class="autocaption-row autocaption-checkbox-row">
-                  <label class="autocaption-checkbox-label">
-                    <input type="checkbox" id="auto-caption-uncaptioned-only" autocomplete="off">
-                    <span>Only caption uncaptioned images</span>
-                  </label>
-                </div>
-                <div class="autocaption-row autocaption-action-row">
-                  <button type="button" id="auto-caption-run-btn" class="autocaption-run" disabled>Caption</button>
-                  <button type="button" id="auto-caption-cancel-btn" class="autocaption-cancel autocaption-hidden">Cancel</button>
-                </div>
-                <div class="autocaption-row autocaption-prompt-row">
-                  <span class="autocaption-label">Verify prompt</span>
-                  <textarea id="auto-caption-verify-prompt" class="autocaption-prompt" rows="2" autocomplete="off" placeholder="Verify prompt (use {CAPTION} as placeholder for the caption text)..."></textarea>
-                </div>
-                <div class="autocaption-row autocaption-checkbox-row">
-                  <label class="autocaption-checkbox-label">
-                    <input type="checkbox" id="auto-caption-autofix" autocomplete="off">
-                    <span>Auto-fix failed captions</span>
-                  </label>
-                </div>
-                <div class="autocaption-row autocaption-action-row">
-                  <button type="button" id="auto-caption-verify-btn" class="autocaption-verify" disabled>Verify</button>
-                  <button type="button" id="auto-caption-verify-cancel-btn" class="autocaption-cancel autocaption-hidden">Cancel</button>
-                </div>
-                <div class="autocaption-row autocaption-action-row">
-                  <button type="button" id="auto-caption-clear-flags" class="autocaption-flag-btn">Clear Flags</button>
-                  <button type="button" id="auto-caption-save-flags" class="autocaption-flag-btn">Save Flags</button>
-                  <button type="button" id="auto-caption-load-flags" class="autocaption-flag-btn">Load Flags</button>
-                </div>
-              </div>
-              <div class="autocaption-row autocaption-bottom-row">
-                <span id="auto-caption-status" class="autocaption-status"></span>
-              </div>
-            </div>
-            <div class="autocaption-terminal-wrap">
-              <div class="autocaption-terminal-header">
-                <span class="autocaption-terminal-title">Output</span>
-                <div id="vram-bar-wrap" class="vram-bar-wrap">
-                  <span id="vram-label" class="vram-label"></span>
-                  <div class="vram-bar-track">
-                    <div id="vram-bar-fill" class="vram-bar-fill"></div>
+        <div class="autocaption-dock autocaption-dock--open" id="autocaption-dock" aria-hidden="false">
+          <div class="autocaption-panel autocaption-panel--minimized" id="autocaption-panel" data-capsule-mode="utilities">
+            <!-- Expandable Tabbed Workspace (morphs smoothly upward out of the capsule) -->
+            <div class="autocaption-drawer">
+              <div class="autocaption-drawer-inner">
+                <!-- UTILITIES MODE DRAWER -->
+                <div class="util-mode-drawer" id="utilities-drawer"></div>
+
+                <!-- AUTOCAPTION MODE DRAWER -->
+                <div class="ac-mode-drawer">
+                <div class="ac-tab-body">
+                  <!-- TAB 1: CAPTION -->
+                  <div class="ac-pane is-active" data-ac-pane="caption" role="tabpanel">
+                    <div class="ac-field-head">
+                      <label class="ac-field-label" for="auto-caption-prompt">System Prompt</label>
+                      <span class="ac-field-hint" id="ac-target-hint">Applies to all loaded images (or selection in Select Mode)</span>
+                    </div>
+                    <textarea id="auto-caption-prompt" class="autocaption-prompt autocaption-prompt--spacious" rows="6" autocomplete="off" placeholder="Enter caption instructions...">Describe the content in the image</textarea>
+                    <div class="ac-pane-footer">
+                      <label class="ac-switch-inline">
+                        <span class="panel-switch-wrap">
+                          <input type="checkbox" class="panel-switch-input" id="auto-caption-uncaptioned-only" autocomplete="off">
+                          <span class="panel-switch"><span class="panel-switch-knob"></span></span>
+                        </span>
+                        <span>Only caption uncaptioned images</span>
+                      </label>
+                      <div class="ac-pane-actions">
+                        <button type="button" id="auto-caption-cancel-btn" class="autocaption-cancel autocaption-hidden">Stop</button>
+                        <button type="button" id="auto-caption-run-btn" class="autocaption-run" disabled>Caption</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- TAB 2: VERIFY -->
+                  <div class="ac-pane" data-ac-pane="verify" role="tabpanel">
+                    <div class="ac-field-head">
+                      <label class="ac-field-label" for="auto-caption-verify-prompt">Verify Prompt</label>
+                      <span class="ac-field-hint">Use <code>{CAPTION}</code> placeholder</span>
+                    </div>
+                    <textarea id="auto-caption-verify-prompt" class="autocaption-prompt autocaption-prompt--spacious" rows="5" autocomplete="off" placeholder="Verify prompt (use {CAPTION} as placeholder for the caption text)..."></textarea>
+                    <div class="ac-pane-footer">
+                      <label class="ac-switch-inline">
+                        <span class="panel-switch-wrap">
+                          <input type="checkbox" class="panel-switch-input" id="auto-caption-autofix" autocomplete="off">
+                          <span class="panel-switch"><span class="panel-switch-knob"></span></span>
+                        </span>
+                        <span>Auto-fix failed captions</span>
+                      </label>
+                      <div class="ac-pane-actions">
+                        <div class="ac-flag-group">
+                          <button type="button" id="auto-caption-clear-flags" class="autocaption-flag-btn">Clear Flags</button>
+                          <button type="button" id="auto-caption-save-flags" class="autocaption-flag-btn">Save</button>
+                          <button type="button" id="auto-caption-load-flags" class="autocaption-flag-btn">Load</button>
+                        </div>
+                        <button type="button" id="auto-caption-verify-cancel-btn" class="autocaption-cancel autocaption-hidden">Stop</button>
+                        <button type="button" id="auto-caption-verify-btn" class="autocaption-verify" disabled>Verify</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- TAB 3: MODEL & SERVER (Set and forget) -->
+                  <div class="ac-pane" data-ac-pane="model" role="tabpanel">
+                    <div class="ac-model-paths">
+                      <div class="ac-path-row">
+                        <span class="autocaption-label">llama.cpp</span>
+                        <span id="auto-caption-llama-path" class="autocaption-path">Not set</span>
+                        <button type="button" id="auto-caption-browse-llama" class="autocaption-browse">Browse</button>
+                      </div>
+                      <div class="ac-path-row">
+                        <span class="autocaption-label">Model (GGUF)</span>
+                        <span id="auto-caption-model-path" class="autocaption-path">Not set</span>
+                        <button type="button" id="auto-caption-browse-model" class="autocaption-browse">Browse</button>
+                      </div>
+                      <div class="ac-path-row">
+                        <span class="autocaption-label">Mmproj</span>
+                        <span id="auto-caption-mmproj-path" class="autocaption-path">Not set</span>
+                        <button type="button" id="auto-caption-browse-mmproj" class="autocaption-browse">Browse</button>
+                      </div>
+                    </div>
+
+                    <div class="ac-model-controls">
+                      <div class="ac-ctx-row">
+                        <span class="autocaption-label">Context size</span>
+                        <input type="range" id="auto-caption-ctx-slider" min="2048" max="32768" value="4096" step="256" autocomplete="off">
+                        <input type="number" id="auto-caption-ctx" min="2048" max="32768" value="4096" step="256" autocomplete="off">
+                        <span id="ctx-restart-hint" class="ctx-restart-hint autocaption-hidden">Restart server to apply</span>
+                      </div>
+
+                      <div class="ac-switches-grid">
+                        <label class="ac-switch-card">
+                          <div class="ac-switch-copy">
+                            <span class="ac-switch-title">Vision processor on GPU</span>
+                            <span class="ac-switch-sub">Restart server to apply</span>
+                          </div>
+                          <span class="panel-switch-wrap">
+                            <input type="checkbox" class="panel-switch-input" id="auto-caption-vision-gpu" autocomplete="off">
+                            <span class="panel-switch"><span class="panel-switch-knob"></span></span>
+                          </span>
+                        </label>
+                        <label class="ac-switch-card">
+                          <div class="ac-switch-copy">
+                            <span class="ac-switch-title" id="auto-caption-thinking-label">Thinking</span>
+                            <span class="ac-switch-sub">Reasoning models (slower, stripped)</span>
+                          </div>
+                          <span class="panel-switch-wrap">
+                            <input type="checkbox" class="panel-switch-input" id="auto-caption-thinking" autocomplete="off">
+                            <span class="panel-switch"><span class="panel-switch-knob"></span></span>
+                          </span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- TAB 4: LOG (Recessed dark console, hidden until needed) -->
+                  <div class="ac-pane" data-ac-pane="log" role="tabpanel">
+                    <div class="ac-log-head">
+                      <span class="ac-field-label">Server &amp; Caption Output</span>
+                      <button type="button" id="auto-caption-terminal-clear">Clear Log</button>
+                    </div>
+                    <pre id="auto-caption-terminal"></pre>
                   </div>
                 </div>
-                <div class="autocaption-terminal-header-actions">
-                  <button type="button" id="auto-caption-terminal-clear">Clear Log</button>
-                  <button type="button" id="autocaption-minimize-btn" class="autocaption-minimize-btn" aria-label="Minimize panel">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></svg>
+
+                <!-- Anchored bottom tab strip (never jumps when tab height or textarea size changes) -->
+                <div class="autocaption-drawer-head">
+                  <div class="ac-tabs" id="ac-tabs" role="tablist" aria-label="Autocaption sections">
+                    <span class="ac-tabs-indicator" aria-hidden="true"></span>
+                    <button type="button" class="ac-tab" role="tab" aria-selected="false" data-ac-tab="model">Model</button>
+                    <button type="button" class="ac-tab is-active" role="tab" aria-selected="true" data-ac-tab="caption">Caption</button>
+                    <button type="button" class="ac-tab" role="tab" aria-selected="false" data-ac-tab="verify">Verify</button>
+                    <button type="button" class="ac-tab" role="tab" aria-selected="false" data-ac-tab="log">
+                      <span>Log</span>
+                      <span class="ac-tab-dot" id="ac-log-dot" hidden></span>
+                    </button>
+                  </div>
+                </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Progress Hairline (sits flush above the resting capsule bar) -->
+            <div class="ac-capsule-progress" id="ac-capsule-progress" aria-hidden="true">
+              <div class="ac-capsule-progress-fill" id="ac-capsule-progress-fill"></div>
+            </div>
+
+            <!-- Resting Floating Capsule Bar (Always Visible) -->
+            <div class="ac-capsule-bar">
+              <!-- Mode switcher button: Utilities <-> Autocaption -->
+              <button type="button" class="capsule-mode-btn" id="capsule-mode-toggle" data-tooltip="Switch to Autocaption" aria-label="Switch to Autocaption">
+                <svg class="capsule-mode-icon capsule-mode-icon--ac" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></svg>
+                <svg class="capsule-mode-icon capsule-mode-icon--util" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.29 7.12L12 12l8.71-4.88"/><path d="M12 22V12"/></svg>
+                <span class="capsule-mode-dot" id="capsule-ac-dot" hidden></span>
+              </button>
+              <span class="ac-capsule-sep" aria-hidden="true"></span>
+
+              <!-- UTILITIES BAR CONTENT -->
+              <div class="util-bar-content">
+                <div class="util-tabs" id="util-tabs" role="tablist" aria-label="Utilities">
+                  <span class="util-tabs-indicator" aria-hidden="true"></span>
+                  <button type="button" class="util-tab is-active" role="tab" aria-selected="true" data-util-tab="convert">Convert</button>
+                  <button type="button" class="util-tab" role="tab" aria-selected="false" data-util-tab="rename">Rename</button>
+                  <button type="button" class="util-tab" role="tab" aria-selected="false" data-util-tab="affix">Affix</button>
+                  <button type="button" class="util-tab" role="tab" aria-selected="false" data-util-tab="resize">Resize</button>
+                  <button type="button" class="util-tab" role="tab" aria-selected="false" data-util-tab="split" id="util-tab-split">Split</button>
+                  <button type="button" class="util-tab" role="tab" aria-selected="false" data-util-tab="log">
+                    <span>Log</span>
+                    <span class="ac-tab-dot" id="util-log-dot" hidden></span>
                   </button>
                 </div>
               </div>
-              <pre id="auto-caption-terminal"></pre>
+
+              <!-- AUTOCAPTION BAR CONTENT -->
+              <div class="ac-bar-content">
+                <button type="button" class="ac-capsule-status-btn" id="ac-capsule-status-btn" title="Click to expand or collapse Autocaption">
+                  <span class="ac-status-dot" id="ac-status-dot" data-state="idle"></span>
+                  <span id="auto-caption-status" class="autocaption-status">Ready</span>
+                </button>
+
+                <div class="ac-capsule-right">
+                  <div class="ac-capsule-group">
+                    <div id="vram-bar-wrap" class="vram-bar-wrap">
+                      <span id="vram-label" class="vram-label"></span>
+                      <div class="vram-bar-track">
+                        <div id="vram-bar-fill" class="vram-bar-fill"></div>
+                      </div>
+                    </div>
+
+                    <button type="button" id="ac-quick-caption" class="ac-cap-btn ac-cap-btn--primary" disabled>Caption</button>
+                    <button type="button" id="ac-quick-stop" class="ac-cap-btn ac-cap-btn--danger autocaption-hidden">Stop</button>
+                  </div>
+
+                  <span class="ac-capsule-sep" aria-hidden="true"></span>
+
+                  <div class="ac-capsule-group">
+                    <button type="button" id="server-cancel-btn" class="autocaption-server-btn autocaption-server-btn--cancel autocaption-hidden">
+                      Cancel
+                    </button>
+                    <button type="button" id="server-toggle-btn" class="autocaption-server-btn">
+                      Start Server
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Shared expand / collapse chevron -->
+              <button type="button" id="autocaption-minimize-btn" class="autocaption-minimize-btn" aria-label="Expand or collapse bottom bar" title="Expand / Collapse">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>
+              </button>
             </div>
           </div>
         </div>
       </div>
-      <nav class="toolpanel" id="toolpanel" aria-label="Tool panel">
-        <div class="tp-mode-group" id="mode-group">
-          <button type="button" class="toolpanel-btn tp-mode-toggle" id="btn-mode-select" aria-pressed="false" aria-label="Select mode: off" data-tooltip="Select Mode">
-            <span class="toolpanel-btn-label">Select Mode</span>
-            <span class="toolpanel-btn-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="1" stroke-dasharray="4 2"/></svg>
-            </span>
-          </button>
-          <div class="tp-select-actions" id="select-actions">
-            <button type="button" class="toolpanel-btn tp-select-action-btn" id="btn-clear-selection" aria-label="Clear Selection" aria-keyshortcuts="Alt+A" data-tooltip="Clear Selection" disabled>
-              <span class="toolpanel-btn-label">Clear Selection</span>
-              <span class="toolpanel-btn-icon" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-              </span>
-            </button>
-            <button type="button" class="toolpanel-btn tp-select-action-btn" id="btn-select-all" aria-label="Select All" data-tooltip="Select All" disabled>
-              <span class="toolpanel-btn-label">Select All</span>
-              <span class="toolpanel-btn-icon" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-              </span>
-            </button>
-          </div>
-        </div>
-        <div class="toolpanel-sep" aria-hidden="true"></div>
-        <div class="tp-caption-group" id="caption-group">
-          <button type="button" id="btn-caption" class="toolpanel-btn btn-caption" aria-pressed="false" aria-label="Image captions: off" data-tooltip="Caption Mode">
-            <span class="toolpanel-btn-label">Caption Mode</span>
-            <span class="toolpanel-btn-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-            </span>
-          </button>
-          <div class="tp-caption-actions" id="caption-actions">
-            <button type="button" class="toolpanel-btn tp-caption-action-btn" id="btn-autocaption" aria-label="Autocaption" aria-keyshortcuts="Shift+Space" aria-expanded="false" aria-pressed="false" aria-controls="autocaption-dock" data-tooltip="Autocaption" disabled>
-              <span class="toolpanel-btn-label">Autocaption</span>
-              <span class="toolpanel-btn-icon" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></svg>
-              </span>
-            </button>
-            <button type="button" class="toolpanel-btn tp-caption-action-btn" id="btn-remove-all-captions" aria-label="Remove all captions for loaded images" data-tooltip="Remove all captions" disabled>
-              <span class="toolpanel-btn-label">Remove All</span>
-              <span class="toolpanel-btn-icon" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-              </span>
-            </button>
-          </div>
-        </div>
-        <div class="toolpanel-sep" aria-hidden="true"></div>
-        <button type="button" id="btn-settings" class="toolpanel-btn" aria-label="Settings" aria-controls="settings-popover" aria-expanded="false">
-          <span class="toolpanel-btn-label">Settings</span>
-          <span class="toolpanel-btn-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          </span>
-        </button>
-        <button type="button" id="btn-shortcuts" class="toolpanel-btn" aria-label="Keyboard shortcuts" aria-describedby="shortcuts-popover">
-          <span class="toolpanel-btn-label">Shortcuts</span>
-          <span class="toolpanel-btn-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 16h10"/></svg>
-          </span>
-        </button>
-      </nav>
     </div>
   </div>
 
@@ -331,13 +415,18 @@
       <button type="button" class="edit-dataset-panel__clear-all" id="btn-edit-dataset-clear-all">Clear all</button>
     </div>
   </div>
+  <div class="popover header-tool-popover header-tool-popover--check" id="check-popover" role="region" aria-label="Checks"></div>
+  <div class="popover header-tool-popover header-tool-popover--bookmarks" id="bookmarks-popover" role="region" aria-label="Bookmarks"></div>
+  <div class="popover header-tool-popover header-tool-popover--watchdog" id="watchdog-popover" role="region" aria-label="Image Watchdog"></div>
+  <div class="popover header-tool-popover header-tool-popover--captions" id="captions-popover" role="region" aria-label="Captions Find &amp; Replace"></div>
+  <div class="popover header-tool-popover header-tool-popover--watermarks" id="watermarks-popover" role="region" aria-label="Watermark Detection"></div>
   <div class="popover shortcuts-popover" id="shortcuts-popover" role="tooltip">
     <div class="shortcuts-title">Keyboard shortcuts</div>
     <div class="shortcuts-group">Gallery</div>
     <div class="shortcuts-row"><span>Toggle select mode</span><kbd>S</kbd></div>
     <div class="shortcuts-row"><span>Select / deselect all (select mode)</span><kbd>A</kbd></div>
     <div class="shortcuts-row"><span>Clear selection</span><kbd>Alt + A</kbd></div>
-    <div class="shortcuts-row"><span>Toggle Autocaption (caption mode)</span><kbd>Shift + Space</kbd></div>
+    <div class="shortcuts-row"><span>Toggle bottom bar</span><kbd>Shift + Space</kbd></div>
     <div class="shortcuts-row"><span>Caption phrases (caption field)</span><kbd>Ctrl + Space</kbd></div>
     <div class="shortcuts-group">Image viewer</div>
     <div class="shortcuts-row"><span>Previous / next image</span><kbd>← / →</kbd></div>
@@ -366,6 +455,12 @@
   </div>
 
   <div class="image-viewer" id="image-viewer" hidden aria-hidden="true" role="dialog" aria-label="Image preview" aria-modal="true" tabindex="-1">
+    <button type="button" class="viewer-palette-toggle" id="image-viewer-palette-toggle" aria-pressed="false" aria-label="Toggle caption helper" data-tooltip="Show Caption Helper">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="2"/>
+        <line x1="15" y1="4" x2="15" y2="20"/>
+      </svg>
+    </button>
     <button type="button" class="viewer-ab-swap" id="image-viewer-ab-swap" aria-pressed="false" hidden>
       <span id="image-viewer-ab-swap-primary">Target</span>
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -400,11 +495,8 @@
         </div>
       </div>
       <aside class="image-viewer__caption-panel" id="image-viewer-caption-panel" aria-label="Caption editor">
-        <div class="image-viewer__caption-head">
-          <span class="image-viewer__caption-title">Caption</span>
-          <span class="image-viewer__caption-status" id="image-viewer-caption-status" aria-live="polite"></span>
-        </div>
         <textarea id="image-viewer-caption" class="image-viewer__caption-input" placeholder="Caption…" spellcheck="true" autocomplete="off"></textarea>
+        <span class="image-viewer__caption-status" id="image-viewer-caption-status" aria-live="polite"></span>
       </aside>
     </div>
   </div>

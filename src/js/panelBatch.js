@@ -12,15 +12,13 @@ import { refreshCheckGridOverlay, visibleCells } from './grid.js';
 import { renameWithAffixes } from './filenameAffixes.js';
 import { EDIT_DATASET_SLOTS, EDIT_DATASET_SLOT_LABELS } from './editDatasetMatching.js';
 import { renameEditDatasetTriplets } from './editDatasetRename.js';
-import { setSidePanelOpen } from './panel.js';
+import { openUtilitiesLogTab, setUtilitiesLogNotice } from './autocaption.js';
 
 let consoleTaskActive = false;
 let cancelAffixTask = null;
 let els = null;
 function ensureTaskLogVisible() {
-  if (!document.getElementById('side-panel')?.classList.contains('open')) {
-    setSidePanelOpen(true);
-  }
+  openUtilitiesLogTab();
 }
 
 function logLine(msg) {
@@ -432,11 +430,15 @@ function syncEditDatasetUtilitiesUI(root) {
   }
   const splitCard = root.querySelector('#panel-card-split');
   if (splitCard) {
-    splitCard.classList.toggle('panel-utility-card--disabled', editMode);
+    splitCard.classList.toggle('util-pane--disabled', editMode);
     splitCard.setAttribute('aria-disabled', editMode ? 'true' : 'false');
     for (const ctrl of splitCard.querySelectorAll('input, button, select')) {
       ctrl.disabled = editMode;
     }
+  }
+  const splitTab = document.getElementById('util-tab-split');
+  if (splitTab) {
+    splitTab.hidden = editMode;
   }
 }
 
@@ -1497,7 +1499,7 @@ export async function initPanelBatch() {
     if (p != null) setTaskProgress(p);
   });
 
-  const root = document.getElementById('side-panel-inner');
+  const root = document.getElementById('utilities-drawer') || document.getElementById('side-panel-inner');
   if (!root) return;
 
   syncEditDatasetUtilitiesUI(root);
@@ -1525,28 +1527,43 @@ export async function initPanelBatch() {
     runSplit(root).catch((e) => logLine(`runSplit: ${e}`));
   });
 
-  root.querySelector('#btn-panel-cleanup')?.addEventListener('click', () => {
+  document.getElementById('btn-panel-cleanup')?.addEventListener('click', () => {
     runCleanup().catch((e) => logLine(`runCleanup: ${e}`));
   });
 
-  syncCheckSequenceFields(root);
-  syncCheckDimensionFields(root);
-  const refreshGridCheck = () => refreshCheckGridOverlay();
-  root.querySelector('#check-sequence')?.addEventListener('change', () => {
-    syncCheckSequenceFields(root);
+  const checkRoot = document.getElementById('check-popover') || root;
+  const syncCheckHeaderDot = () => {
+    const dot = document.getElementById('header-check-dot');
+    if (!dot) return;
+    const anyOn = Boolean(
+      checkRoot.querySelector('#check-formats')?.checked
+      || checkRoot.querySelector('#check-sequence')?.checked
+      || checkRoot.querySelector('#check-max-longest-side')?.checked
+    );
+    dot.hidden = !anyOn;
+  };
+  syncCheckSequenceFields(checkRoot);
+  syncCheckDimensionFields(checkRoot);
+  syncCheckHeaderDot();
+  const refreshGridCheck = () => {
+    syncCheckHeaderDot();
+    refreshCheckGridOverlay();
+  };
+  checkRoot.querySelector('#check-sequence')?.addEventListener('change', () => {
+    syncCheckSequenceFields(checkRoot);
     refreshGridCheck();
   });
-  root.querySelector('#check-base')?.addEventListener('input', refreshGridCheck);
-  root.querySelector('#check-padding')?.addEventListener('input', refreshGridCheck);
-  root.querySelector('#check-formats')?.addEventListener('change', refreshGridCheck);
-  root.querySelector('#check-max-longest-side')?.addEventListener('change', () => {
-    syncCheckDimensionFields(root);
+  checkRoot.querySelector('#check-base')?.addEventListener('input', refreshGridCheck);
+  checkRoot.querySelector('#check-padding')?.addEventListener('input', refreshGridCheck);
+  checkRoot.querySelector('#check-formats')?.addEventListener('change', refreshGridCheck);
+  checkRoot.querySelector('#check-max-longest-side')?.addEventListener('change', () => {
+    syncCheckDimensionFields(checkRoot);
     refreshGridCheck();
   });
-  root.querySelector('#check-longest-side-mode')?.addEventListener('change', refreshGridCheck);
-  root.querySelector('#check-max-longest-side-px')?.addEventListener('input', refreshGridCheck);
-  root.querySelector('#btn-panel-check')?.addEventListener('click', () => {
-    runCheck(root).catch((e) => logLine(`runCheck: ${e}`));
+  checkRoot.querySelector('#check-longest-side-mode')?.addEventListener('change', refreshGridCheck);
+  checkRoot.querySelector('#check-max-longest-side-px')?.addEventListener('input', refreshGridCheck);
+  checkRoot.querySelector('#btn-panel-check')?.addEventListener('click', () => {
+    runCheck(checkRoot).catch((e) => logLine(`runCheck: ${e}`));
   });
 
   els.clearBtn?.addEventListener('click', () => {
@@ -1559,6 +1576,7 @@ export async function initPanelBatch() {
       return;
     }
     if (els.out) els.out.textContent = '';
+    setUtilitiesLogNotice(false);
     logLine('Log cleared.');
   });
 }

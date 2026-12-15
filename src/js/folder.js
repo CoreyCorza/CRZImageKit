@@ -8,7 +8,7 @@ import {
   editDatasetLoadedPaths, editDatasetTotalImages, editDatasetIncompleteCount,
   currentScanId, currentFolder, lastSingleFolder, highResThumbs,
   editDatasetEnabled, editDatasetFolders, editDatasetSuffixes,
-  isEditDatasetActive, setEditDatasetEnabled,
+  isEditDatasetActive, setEditDatasetEnabled, syncActiveGallerySettings,
   setEntries, setCurrentScanId, setCurrentFolder, setLastSingleFolder,
   setEditDatasetTotalImages, setEditDatasetIncompleteCount,
   folderPathEl, imageCountEl, emptyState, btnGroup,
@@ -231,6 +231,7 @@ export async function loadFolder(folder, { onEntriesLoaded, forceThumbnails = fa
 
 export async function loadEditDataset({ forceThumbnails = false } = {}) {
   if (!isEditDatasetActive()) return;
+  syncActiveGallerySettings();
   const request = ++folderRequest;
   const savedScroll = forceThumbnails ? gridContainer.scrollTop : 0;
   const savedSelection = forceThumbnails
@@ -337,6 +338,7 @@ export async function loadEditDataset({ forceThumbnails = false } = {}) {
 }
 
 export async function exitEditDatasetMode() {
+  syncActiveGallerySettings();
   gridContainer.classList.remove('grid-container--edit-dataset');
   if (folderPathEl) {
     folderPathEl.setAttribute('contenteditable', 'plaintext-only');

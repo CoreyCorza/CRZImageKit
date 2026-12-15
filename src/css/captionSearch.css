@@ -47,6 +47,7 @@
   margin-top: 8px;
   flex: 1;
   min-height: 0;
+  max-height: 240px;
   overflow-y: auto;
 }
 
@@ -104,11 +105,10 @@
 
 .cfind-hl {
   background: var(--accent);
-  color: #fff;
+  color: #101216;
   font-weight: 600;
   border-radius: 2px;
   padding: 0 2px;
-  box-shadow: 0 0 0 1px rgba(115, 99, 255, 0.5);
 }
 
 .cfind-row-replace {
@@ -116,13 +116,14 @@
   padding: 3px 10px;
   border: none;
   border-radius: 6px;
-  background: #292929;
+  background: var(--widget1-hover);
   color: var(--text);
   font: inherit;
   font-size: var(--text-size-xsmall);
   cursor: pointer;
+  transition: background var(--hover-transition) ease;
 }
 
 .cfind-row-replace:hover {
-  filter: brightness(1.15);
+  background: rgba(255, 255, 255, 0.13);
 }

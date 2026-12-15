@@ -31,7 +31,7 @@
 }
 
 .wd-btn:not(:disabled):hover {
-  filter: brightness(1.25);
+  background: var(--widget1-hover);
 }
 
 .wd-btn:disabled {
@@ -41,7 +41,13 @@
 
 .wd-btn-primary {
   background: var(--accent);
-  color: #fff;
+  color: #101216;
+  font-weight: 600;
+}
+
+.wd-btn-primary:not(:disabled):hover {
+  background: var(--accent);
+  filter: brightness(1.06);
 }
 
 .wd-btn-stop {
@@ -101,7 +107,7 @@
   margin-bottom: 8px;
 }
 
-.side-panel-inner .wd-card .wd-section-head .panel-check-subheader {
+.wd-card .wd-section-head .panel-check-subheader {
   margin: 0;
 }
 
@@ -239,8 +245,8 @@
   overflow-y: auto;
   padding: 8px;
   border-radius: 6px;
-  background: var(--widget2);
-  font-family: ui-monospace, 'Cascadia Mono', 'Consolas', monospace;
+  background: var(--bg-console);
+  font-family: "Cascadia Code", ui-monospace, 'Cascadia Mono', 'Consolas', monospace;
   font-size: var(--text-size-xsmall);
   line-height: 1.4;
   color: var(--text-dim);

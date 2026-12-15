@@ -199,13 +199,22 @@ export function initAppTooltip() {
         if (m.type === 'attributes' && m.attributeName === 'title' && m.target.nodeType === 1) {
           migrateTitleToDataTooltipUnder(m.target);
         }
+        if (m.type === 'attributes' && m.attributeName === ATTR && m.target === currentOwner && tipEl?.classList.contains('is-visible')) {
+          const nextText = m.target.getAttribute(ATTR);
+          if (nextText) {
+            tipEl.textContent = nextText;
+            positionTip(tipEl, currentOwner);
+          } else {
+            hideNow();
+          }
+        }
       }
     });
     titleObserver.observe(document.body, {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['title'],
+      attributeFilter: ['title', ATTR],
     });
   }
 }

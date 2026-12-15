@@ -9,12 +9,12 @@
   max-width: min(90vw, 360px);
   padding: 10px 14px;
   text-align: left;
-  background: rgba(30, 30, 30, 0.90);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: none;
-  border-radius: 10px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  background: var(--bg-popover);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--bg-popover-border);
+  border-radius: 9px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
   opacity: 0;
   transform: translate(150px, 0px);
   pointer-events: none;

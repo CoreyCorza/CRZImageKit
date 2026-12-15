@@ -14,12 +14,12 @@
   font-size: var(--text-size-small);
   line-height: 1.35;
   color: var(--text);
-  background: rgba(30, 30, 30, 0.96);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: none;
-  border-radius: 6px;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
+  background: var(--bg-popover);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--bg-popover-border);
+  border-radius: 8px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36);
   user-select: none;
   -webkit-user-select: none;
   visibility: hidden;

@@ -6,15 +6,16 @@
   min-width: 180px;
   max-width: 280px;
   padding: 8px 10px;
-  background: rgba(30, 30, 30, 0.90);
+  background: var(--bg-popover);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 0px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
+  border: 1px solid var(--bg-popover-border);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.36);
+  border-radius: 9px;
   pointer-events: none;
   opacity: 0;
   transform: translateY(4px);
-  transition: opacity 0.3s ease, transform 0.12s ease;
+  transition: opacity 0.2s ease, transform 0.14s ease;
 }
 
 .popover.visible {
@@ -24,13 +25,184 @@
 }
 
 #settings-popover,
-#shortcuts-popover {
+#shortcuts-popover,
+.header-tool-popover {
   transition: opacity 0.15s ease, transform 0.06s ease;
 }
 
+/* Hover bridge over the 6px gap below topbar triggers so sliding straight down
+   into any topbar hover popover never flickers closed. */
+.header-tool-popover::before,
+#settings-popover::before,
+#shortcuts-popover::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: 0;
+  right: 0;
+  height: 10px;
+}
+
+.header-tool-popover {
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px;
+}
+
+.header-tool-popover--check {
+  width: min(320px, calc(100vw - 24px));
+  max-width: min(320px, calc(100vw - 24px));
+}
+
+.header-tool-popover--bookmarks {
+  width: min(290px, calc(100vw - 24px));
+  max-width: min(290px, calc(100vw - 24px));
+}
+
+.header-tool-popover--watchdog {
+  width: min(350px, calc(100vw - 24px));
+  max-width: min(350px, calc(100vw - 24px));
+}
+
+.header-tool-popover--captions {
+  width: min(340px, calc(100vw - 24px));
+  max-width: min(340px, calc(100vw - 24px));
+}
+
+.header-tool-popover--watermarks {
+  width: min(320px, calc(100vw - 24px));
+  max-width: min(320px, calc(100vw - 24px));
+}
+
+.header-tool-popover .panel-utility-card .panel-check-subheader {
+  margin: 0 0 4px;
+  padding-left: 0;
+}
+
+.header-tool-popover .panel-utility-card .panel-hint {
+  margin: 0 0 8px;
+}
+
+#settings-popover {
+  width: min(336px, calc(100vw - 24px));
+  max-width: min(336px, calc(100vw - 24px));
+  max-height: calc(100vh - 64px);
+  padding: 10px 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+#settings-popover .popover-slider-label {
+  min-width: 102px;
+  flex-shrink: 0;
+}
+
+#settings-popover .popover-slider-value {
+  min-width: 40px;
+  flex-shrink: 0;
+}
+
+/* ── Inline connected dropdown inside Settings popover ── */
+
+.popover-select-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 6px;
+}
+
+.popover-select-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.popover-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 5px 24px 5px 8px;
+  border: none;
+  border-radius: 6px;
+  background-color: var(--widget1);
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 12px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--hover-transition) ease, border-radius var(--hover-transition) ease;
+}
+
+.popover-select-trigger:hover {
+  background-color: var(--widget1-hover);
+}
+
+.popover-select-wrap.is-open .popover-select-trigger {
+  background-color: var(--select-open-bg);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.popover-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popover-select-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 3px;
+  background: var(--select-open-bg);
+  border-radius: 0 0 6px 6px;
+  box-shadow: var(--select-dropdown-shadow);
+}
+
+.popover-select-menu[hidden] {
+  display: none;
+}
+
+.popover-select-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.11s ease, color 0.11s ease;
+}
+
+.popover-select-option:hover {
+  background-color: var(--select-option-hover-bg);
+  color: var(--text);
+}
+
+.popover-select-option[aria-selected='true'] {
+  background-color: var(--select-option-checked-bg);
+  color: var(--text);
+}
+
 .shortcuts-popover {
-  width: min(270px, calc(100vw - var(--toolpanel-rail-width) - 24px));
-  max-height: calc(100vh - 16px);
+  width: min(270px, calc(100vw - 24px));
+  max-height: calc(100vh - 64px);
   overflow-y: auto;
   box-sizing: border-box;
   padding: 12px;
@@ -83,20 +255,80 @@
   margin-bottom: 6px;
 }
 
+.popover-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.popover-title-row .popover-title {
+  margin-bottom: 0;
+}
+
+.popover-mode-badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--accent);
+  background: var(--accent-dim);
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.popover-reset-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background var(--hover-transition) ease, color var(--hover-transition) ease;
+}
+
+.popover-reset-btn:hover:not(:disabled) {
+  background: var(--widget1-hover);
+  color: var(--text);
+}
+
+.popover-reset-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .popover-folder-row { display: flex; gap: 5px; }
 .popover-folder-button, .popover-folder-clear {
   border: 0;
-  border-radius: 4px;
-  padding: 5px 7px;
-  background: rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 5px 8px;
+  background: var(--widget1);
   color: var(--text);
   font: inherit;
+  font-size: 12px;
   cursor: pointer;
+  transition: background var(--hover-transition) ease, color var(--hover-transition) ease;
 }
-.popover-folder-button { flex: 1; text-align: left; }
-.popover-folder-button:hover, .popover-folder-clear:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+.popover-folder-button {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+}
+.popover-folder-button.is-empty {
+  direction: ltr;
+  color: var(--text-dim);
+}
+.popover-folder-clear { flex-shrink: 0; }
+.popover-folder-button:hover, .popover-folder-clear:hover:not(:disabled) { background: var(--widget1-hover); }
 .popover-folder-clear:disabled { opacity: 0.35; cursor: default; }
-.popover-folder-path { margin-top: 5px; color: var(--text-dim); font-size: 11px; overflow-wrap: anywhere; max-height: 4.5em; overflow-y: auto; }
 
 /* ── Key / value rows ── */
 
@@ -185,12 +417,17 @@
   font-size: 11px;
   color: var(--text);
   font-variant-numeric: tabular-nums;
-  min-width: 28px;
+  min-width: 36px;
   text-align: right;
+}
+
+.popover-theme-label {
+  min-width: 66px;
 }
 
 .popover-slider {
   flex: 1;
+  min-width: 0;
   -webkit-appearance: none;
   appearance: none;
   height: 3px;
@@ -198,6 +435,20 @@
   border-radius: 2px;
   outline: none;
   cursor: pointer;
+}
+
+.popover-slider--hue {
+  background: linear-gradient(
+    90deg,
+    oklch(54% 0.085 0),
+    oklch(54% 0.085 60),
+    oklch(54% 0.085 120),
+    oklch(54% 0.085 180),
+    oklch(54% 0.085 240),
+    oklch(54% 0.085 300),
+    oklch(54% 0.085 360)
+  );
+  height: 4px;
 }
 
 .popover-slider::-webkit-slider-thumb {
@@ -243,15 +494,17 @@
 .popover-toggle {
   width: 28px;
   height: 16px;
-  border-radius: 8px;
-  background: rgba(109, 109, 109, 0.1);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.085);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
   position: relative;
-  transition: background 0.15s ease;
+  transition: background 0.18s ease, box-shadow 0.18s ease;
   flex-shrink: 0;
 }
 
 .popover-toggle.on {
-  background: rgba(145, 145, 145, 0.5);
+  background: rgba(var(--accent-rgb), 0.28);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.42);
 }
 
 .popover-toggle-knob {
@@ -261,11 +514,11 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #52525b;
-  transition: transform 0.45s ease, background 0.55s ease;
+  background: #9ea4b3;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
 }
 
 .popover-toggle.on .popover-toggle-knob {
   transform: translateX(12px);
-  background: var(--text);
+  background: var(--accent);
 }

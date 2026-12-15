@@ -146,6 +146,8 @@ function collectMatches() {
 function renderResults() {
   if (!els) return;
   const term = els.findInput.value;
+  const headerDot = document.getElementById('header-captions-dot');
+  if (headerDot) headerDot.hidden = !term;
   // Mirror the term into the grid so caption boxes highlight it too.
   setCaptionHighlight(term, currentOptions());
   const results = collectMatches();

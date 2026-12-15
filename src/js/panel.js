@@ -9,15 +9,16 @@ const PANEL_MAX = 500;
 
 export function setSidePanelOpen(open) {
   setPanelOpen(open);
+  if (!sidePanel) return;
   sidePanel.classList.toggle('open', open);
-  btnMenu.classList.toggle('active', open);
+  btnMenu?.classList.toggle('active', open);
 
   if (open) {
-    appContent.classList.add('panel-open');
+    appContent?.classList.add('panel-open');
     sidePanel.style.width = panelWidth + 'px';
   } else {
     sidePanel.style.width = '';
-    appContent.classList.remove('panel-open');
+    appContent?.classList.remove('panel-open');
   }
 
   calcColumns();
@@ -30,6 +31,7 @@ export function toggleSidePanel() {
 }
 
 export function initPanelResize() {
+  if (!sidePanel || !sidePanelHandle) return;
   let startX, startW;
 
   function onMouseDown(e) {

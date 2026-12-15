@@ -10,6 +10,9 @@
   padding: 0 8px 8px;
   box-sizing: border-box;
   background: var(--bg-panel-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--bg-panel-border);
   border-top: 1px solid var(--task-log-panel-border);
   border-radius: 0 0 10px 10px;
   overflow: hidden;
@@ -39,20 +42,22 @@
 .panel-task-clear {
   font-size: var(--text-size-small);
   padding: 3px 8px;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: transparent;
+  border-radius: 5px;
+  border: none;
+  background: var(--widget1);
   color: var(--text-dim);
   cursor: pointer;
+  transition: background var(--hover-transition) ease, color var(--hover-transition) ease;
 }
 
 .panel-task-clear:hover {
+  background: var(--widget1-hover);
   color: var(--text);
 }
 
 .panel-task-clear.panel-task-cancel {
-  border-color: rgba(239, 68, 68, 0.5);
-  color: #f87171;
+  background: var(--danger-dim);
+  color: #f0b0b0;
 }
 
 /* ── Task progress bar ── */
@@ -92,10 +97,13 @@
 
 .panel-task-log {
   overflow: auto;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: var(--bg-console);
   font-size: var(--text-size-xsmall);
-  line-height: 1.35;
+  line-height: 1.4;
   color: var(--text-dim);
-  font-family: ui-monospace, monospace;
+  font-family: "Cascadia Code", ui-monospace, Consolas, monospace;
   word-break: break-word;
 }
 
@@ -185,12 +193,12 @@
   overflow: auto;
   padding: 16px 18px 16px;
   box-sizing: border-box;
-  background: rgba(30, 30, 30, 0.97);
+  background: var(--bg-popover);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border-radius: 12px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-  border: none;
+  border-radius: 10px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+  border: 1px solid var(--bg-popover-border);
 }
 
 .app-modal__title {
@@ -228,20 +236,20 @@
 }
 
 .app-modal__btn--secondary {
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--widget1);
   color: var(--text);
 }
 
 .app-modal__btn--secondary:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--widget1-hover);
 }
 
 .app-modal__btn--danger {
-  background: rgba(0, 0, 0, 0.25);
-  color: var(--text);
+  background: var(--danger-dim);
+  color: #f0b0b0;
 }
 
 .app-modal__btn--danger:hover {
   background: var(--danger);
-  filter: brightness(1.05);
+  color: #fff;
 }

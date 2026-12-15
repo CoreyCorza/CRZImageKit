@@ -16,7 +16,9 @@
   gap: 2px;
   padding: var(--tp-pad);
   background: var(--bg-panel-bg);
-  border: none;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--bg-panel-border);
   border-radius: 10px;
   overflow: visible;
 }
@@ -52,7 +54,7 @@
 
 
 .toolpanel-btn:hover:not(:disabled) {
-  background: rgb(37, 37, 37);
+  background: var(--widget1-hover);
   color: var(--text);
 }
 
@@ -63,16 +65,15 @@
 
 .toolpanel-btn.btn-caption[aria-pressed="true"] {
   color: var(--accent);
-  background: rgb(37, 37, 37);
+  background: var(--accent-dim);
 }
 
 .toolpanel-btn.btn-caption[aria-pressed="true"]:hover {
-  background: rgb(37, 37, 37);
+  background: var(--accent-mid);
 }
 
 .toolpanel-btn:focus-visible {
-  outline: 1px solid var(--accent);
-  outline-offset: 1px;
+  background: var(--widget1-hover);
 }
 
 .toolpanel-btn-icon {

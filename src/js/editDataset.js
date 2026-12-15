@@ -58,7 +58,7 @@ export function initEditDataset() {
     const gap = 6;
     const edge = 8;
     const width = panel.offsetWidth || 410;
-    const left = Math.max(edge, Math.min(rect.right - width, window.innerWidth - width - edge));
+    const left = Math.max(edge, Math.min(rect.left, window.innerWidth - width - edge));
     const top = Math.min(rect.bottom + gap, Math.max(edge, window.innerHeight - panel.offsetHeight - edge));
     panel.style.left = `${left}px`;
     panel.style.top = `${top}px`;
@@ -491,11 +491,4 @@ export function initEditDataset() {
   });
 
   syncUI();
-
-  // If Edit Dataset was left active with all 3 folders configured from the last session, load it.
-  if (isEditDatasetActive()) {
-    wasActive = true;
-    window.dispatchEvent(new CustomEvent('edit-dataset-state-changed'));
-    loadEditDataset().catch((err) => console.error('loadEditDataset init', err));
-  }
 }

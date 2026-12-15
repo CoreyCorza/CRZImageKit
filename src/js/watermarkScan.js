@@ -57,6 +57,8 @@ export function initWatermarkScan() {
 
     running = true;
     cancelled = false;
+    const headerDot = document.getElementById('header-watermarks-dot');
+    if (headerDot) headerDot.hidden = false;
     scanBtn.disabled = true;
     clearFlagsBtn.disabled = true;
     cancelBtn.hidden = false;
@@ -109,6 +111,8 @@ export function initWatermarkScan() {
     } finally {
       unlisten?.();
       running = false;
+      const headerDot = document.getElementById('header-watermarks-dot');
+      if (headerDot) headerDot.hidden = true;
       scanBtn.disabled = false;
       clearFlagsBtn.disabled = false;
       cancelBtn.hidden = true;

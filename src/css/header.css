@@ -9,6 +9,103 @@
   gap: 0;
 }
 
+/* ── Left cluster: sidebar menu + quick tool buttons ── */
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-right: 8px;
+}
+
+.header-tool-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--toolbar-height);
+  padding: 0 4px;
+  background: var(--bg-panel-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--bg-panel-border);
+  border-radius: 10px;
+}
+
+.header-tool-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background var(--hover-transition) ease, color var(--hover-transition) ease;
+}
+
+.header-tool-btn:hover:not(:disabled),
+.header-tool-btn[aria-expanded='true'] {
+  background: var(--widget1-hover);
+  color: var(--text);
+}
+
+.header-tool-btn[aria-expanded='true'] {
+  color: var(--accent);
+}
+
+.header-tool-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.header-tool-btn.active,
+.header-tool-btn[aria-pressed='true'] {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.header-tool-btn.active:hover:not(:disabled),
+.header-tool-btn[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--accent-mid);
+  color: var(--accent);
+}
+
+.header-tool-sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 0 3px;
+  flex-shrink: 0;
+}
+
+.header-capsule-toggle-group {
+  flex-shrink: 0;
+}
+
+.header-tool-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.header-tool-dot[hidden] {
+  display: none;
+}
+
+.header-tool-dot.is-warn {
+  background: var(--warn);
+}
+
 /* ── Hamburger / settings menu ── */
 
 .menu-btn {

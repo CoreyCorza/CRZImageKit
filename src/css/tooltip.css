@@ -21,12 +21,12 @@
   letter-spacing: 0.01em;
   color: var(--text);
   text-align: left;
-  background: rgba(30, 30, 30, 0.92);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: none;
-  border-radius: 8px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  background: var(--bg-popover);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--bg-popover-border);
+  border-radius: 7px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
   white-space: pre-line;
   word-break: break-word;
   pointer-events: none;

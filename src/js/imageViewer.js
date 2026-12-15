@@ -2,6 +2,7 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import {
   entries, interactionMode, gridContainer, CELL_GAP, currentScanId, highResThumbs,
   thumbDimsByPath, isEditDatasetActive, editDatasetSyncCaptions,
+  pinnedPreviewPalette, setPinnedPreviewPalette,
   getCaptionForPath,
 } from './state.js';
 import {
@@ -850,6 +851,27 @@ export function initImageViewer() {
   captionPanel = document.getElementById('image-viewer-caption-panel');
   captionInput = document.getElementById('image-viewer-caption');
   captionStatusEl = document.getElementById('image-viewer-caption-status');
+
+  const paletteToggleBtn = document.getElementById('image-viewer-palette-toggle');
+  const syncPaletteToggleUI = (enabled) => {
+    if (!paletteToggleBtn) return;
+    const on = !!enabled;
+    paletteToggleBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    const label = on ? 'Hide Caption Helper' : 'Show Caption Helper';
+    paletteToggleBtn.setAttribute('data-tooltip', label);
+    paletteToggleBtn.setAttribute('aria-label', label);
+  };
+  syncPaletteToggleUI(pinnedPreviewPalette);
+  if (paletteToggleBtn) {
+    paletteToggleBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    paletteToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setPinnedPreviewPalette(!pinnedPreviewPalette);
+    });
+  }
+  window.addEventListener('preview-palette-setting-changed', (e) => {
+    syncPaletteToggleUI(e.detail?.enabled);
+  });
 
   const releasePointerReveal = () => {
     if (!abPointerActive) return;

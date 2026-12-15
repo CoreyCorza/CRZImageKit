@@ -1,17 +1,18 @@
-.side-panel-inner .watermark-card .panel-row {
+.watermark-card .panel-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 8px;
   margin-top: 8px;
 }
 
-.side-panel-inner .watermark-card .panel-row > .panel-field-label {
-  flex: 1 0 100%;
+.watermark-card .panel-row > .panel-field-label {
+  flex: 1 1 auto;
 }
 
-.side-panel-inner .watermark-card .panel-row > #watermark-threshold {
-  flex: 0 0 70px;
-  width: 70px;
+.watermark-card .panel-row > #watermark-threshold {
+  flex: 0 0 76px;
+  width: 76px;
 }
 
 .watermark-actions {

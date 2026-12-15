@@ -13,24 +13,53 @@
   interpolate-size: allow-keywords;
   -webkit-focus-ring-color: transparent;
 
-  --bg: #181818;
-  --widget1: #0f0f0f;
-  --widget2: #0a0a0a;
-  --widget-focus-border: #85858528;
+  /* ── Unified OKLCH Surface Ladder ──
+     --bg is the single opaque OKLCH anchor; panels, cards, widgets, and
+     caption boxes lift off it with pure neutral white/black alpha so Skia's
+     8-bit premultiplied compositor can never introduce opposite-hue
+     (green vs purple/red) rounding artifacts between stacked layers. */
+  --surface-l: 22%;
+  --surface-h: 277;
+  --surface-c: 0.011;
 
-  --bg-panel-bg: #25252521;
-  --bg-panel-border: #ff000000;
-  --bg-caption-panel: #161616fd;
+  --bg:               oklch(var(--surface-l)              var(--surface-c) var(--surface-h));
+  --bg-console:       rgba(0, 0, 0, 0.24);
+  --bg-panel-bg:      rgba(255, 255, 255, 0.018);
+  --bg-popover:       oklch(calc(var(--surface-l) + 2.6%) var(--surface-c) var(--surface-h) / 0.90);
+  --bg-caption-panel: var(--bg-popover);
+  --bg-soft:          rgba(255, 255, 255, 0.022);
 
-  --verify-flag-color: #ff6b6b;
-  --text: #cacaca;
-  --text-dim: #a1a1aa;
+  /* Widget elevation steps (pure neutral lift over any OKLCH surface) */
+  --widget1:          rgba(255, 255, 255, 0.036);
+  --widget1-hover:    rgba(255, 255, 255, 0.062);
+  --widget2:          rgba(255, 255, 255, 0.088);
+  --widget-focus-border: rgba(255, 255, 255, 0.14);
+
+  /* Gallery caption boxes (neutral lift over --bg canvas — zero hue drift) */
+  --caption-bg:       rgba(255, 255, 255, 0.038);
+  --caption-bg-focus: rgba(255, 255, 255, 0.074);
+
+  /* Thumbnail letterbox & overlay (locked to --bg OKLCH ladder) */
+  --thumb-bg:         rgba(255, 255, 255, 0.024);
+  --thumb-info-bg:    oklch(calc(var(--surface-l) - 3%) var(--surface-c) var(--surface-h) / 0.72);
+
+  /* Hairlines */
+  --bg-panel-border:   rgba(255, 255, 255, 0.055);
+  --bg-popover-border: rgba(255, 255, 255, 0.055);
+
+  --verify-flag-color: #d46a6a;
+  --text:       oklch(calc(89% + (var(--surface-l) - 22%) * 0.35) var(--surface-c)             var(--surface-h));
+  --text-dim:   oklch(calc(58% + (var(--surface-l) - 22%) * 0.65) calc(var(--surface-c) * 1.4) var(--surface-h));
+  --text-muted: oklch(calc(50% + (var(--surface-l) - 22%) * 0.65) calc(var(--surface-c) * 1.2) var(--surface-h));
   --text-size-xsmall: 11px;
   --text-size-small: 11px;
   --text-size-medium: 12px;
 
-  --accent: #7363ff;
-  --accent-dim: #7363ff17;
+  --accent: #69a88d;
+  --accent-rgb: 105, 168, 141;
+  --accent-dim: rgba(105, 168, 141, 0.14);
+  --accent-mid: rgba(105, 168, 141, 0.24);
+  --warn: #c79a5e;
   /* Header folder-load progress (canvas; read in morseProgressBar.js) */
   --progress-bar-height: 2px;
   --progress-morse-frontier-w: 150px;
@@ -43,51 +72,52 @@
   --thumb-pulse-spawn: 0.06;
   --thumb-pulse-fade: 2;
   --thumb-pulse-baseline-a: 0.15;
-  --check-grid-alert-bg: rgba(168, 42, 42, 0.219);
-  --danger: #c93737;
-  --danger-dim: #ef444417;
-  --context-menu-danger-hover-bg: rgba(201, 55, 55, 0.18);
-  --context-menu-danger-hover-fg: #f0a0a0;
-  --context-menu-danger-focus-ring: rgba(201, 55, 55, 0.5);
-  --scrollbar-track: rgba(161, 161, 170, 0);
-  --scrollbar-thumb: rgba(161, 161, 170, 0.2);
-  --scrollbar-thumb-hover: rgba(161, 161, 170, 0.35);
-  --scrollbar-size: 8px;
+  --check-grid-alert-bg: rgba(186, 72, 72, 0.20);
+  --danger: #c95858;
+  --danger-dim: rgba(201, 88, 88, 0.15);
+  --context-menu-danger-hover-bg: rgba(201, 88, 88, 0.20);
+  --context-menu-danger-hover-fg: #f0b0b0;
+  --context-menu-danger-focus-ring: rgba(201, 88, 88, 0.45);
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.10);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.20);
+  --scrollbar-size: 7px;
 
   --toolbar-height: 36px;
   --toolpanel-rail-width: 40px;
   /* Side panel section tabs (horizontal icon bar) */
   --panel-tab-btn-size: 28px;
   --panel-tab-bar-gap: 2px;
-  --panel-tab-bar-separator: rgba(255, 255, 255, 0.08);
-  --panel-tab-btn-bg-hover: rgb(37, 37, 37);
+  --panel-tab-bar-separator: rgba(255, 255, 255, 0.06);
+  --panel-tab-btn-bg-hover: rgba(255, 255, 255, 0.065);
   --cell-size: 160px;
   --cell-gap: 6px;
-  --shimmer-base: #18181b;
-  --shimmer-shine: #27272a;
+  --shimmer-base:  oklch(calc(var(--surface-l) + 2.8%) var(--surface-c) var(--surface-h));
+  --shimmer-shine: oklch(calc(var(--surface-l) + 6.8%) var(--surface-c) var(--surface-h));
 
-  /* Panel text fields + custom dropdowns: shared keyboard / press highlight */
-  --panel-widget-focus-border: rgba(255, 255, 255, 0.26);
-  --panel-widget-focus-ring: rgba(255, 255, 255, 0.09);
+  /* Panel text fields + custom dropdowns */
+  --panel-widget-focus-border: oklch(100% 0 0 / 0.14);
+  --panel-widget-focus-ring: oklch(100% 0 0 / 0.06);
 
-  /* Native <select> (appearance reset + option list) */
-  --select-bg: rgba(0, 0, 0, 0.32);
-  --select-bg-hover: rgba(0, 0, 0, 0.42);
-  --select-border: rgba(255, 255, 255, 0);
-  --select-border-hover: rgba(255, 255, 255, 0);
-  --select-option-hover-bg: rgba(255, 255, 255, 0);
-  --select-option-checked-bg: rgba(255, 255, 255, 0);
-  --select-dropdown-radius: 8px;
+  /* Custom panel dropdowns (seamless connected active surface, hue-locked) */
+  --select-bg: var(--widget1);
+  --select-bg-hover: var(--widget1-hover);
+  --select-open-bg: oklch(calc(var(--surface-l) + 6.4%) var(--surface-c) var(--surface-h));
+  --select-border: transparent;
+  --select-border-hover: transparent;
+  --select-option-hover-bg: rgba(255, 255, 255, 0.065);
+  --select-option-checked-bg: rgba(105, 168, 141, 0.14);
+  --select-dropdown-radius: 6px;
   --panel-select-dropdown-width: 160px;
-  --select-dropdown-bg: rgba(14, 14, 14, 0.95);
-  --select-dropdown-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23a1a1aa' d='M2.4 4.2h7.2L6 8.8 2.4 4.2z'/%3E%3C/svg%3E");
+  --select-dropdown-bg: var(--select-open-bg);
+  --select-dropdown-shadow: 0 14px 26px -4px rgba(0, 0, 0, 0.34);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%239297a6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' d='M3 4.5L6 7.5L9 4.5'/%3E%3C/svg%3E");
 
-  --hover-transition: 0.15s;
+  --hover-transition: 0.14s;
   --thumbnail-transition: 0.25s;
 
   /* Task log under the sidebar pages */
-  --task-log-panel-border: rgba(255, 255, 255, 0.1);
+  --task-log-panel-border: rgba(255, 255, 255, 0.058);
 
   /* Autocaption: collapse / expand control (square hit target matches server button height) */
   --autocaption-collapse-btn-hit: 22px;
@@ -99,15 +129,22 @@
   --autocaption-panel-collapse-ease: cubic-bezier(0.32, 0.72, 0, 1);
 
   --caption-reminder-bg: var(--accent-dim);
-  --caption-reminder-border: var(--accent);
+  --caption-reminder-border: rgba(105, 168, 141, 0.38);
   --caption-reminder-text: var(--accent);
   --caption-unsaved-glow: var(--accent-dim);
-  --caption-unsaved-color: #4ade80;
-  --caption-unsaved-color2: #00ff80;
+  --caption-unsaved-color: #69a88d;
+  --caption-unsaved-color2: #8ec9ae;
 
 }
 
 
+
+/* Disable background transitions while actively scrubbing Theme sliders
+   so cards, widgets, panels, and the canvas all step on the exact same frame. */
+html.is-theme-dragging,
+html.is-theme-dragging * {
+  transition-duration: 0s !important;
+}
 
 /* ── Focus outline (components use :focus-visible where needed) ── */
 
@@ -121,13 +158,23 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--bg) url('/img/001.webp') center / cover no-repeat fixed;
+  background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, system-ui, sans-serif;
   font-size: 13px;
+  -webkit-font-smoothing: antialiased;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+#topo-bg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
 }
 
 /* ── App root flex column ── */

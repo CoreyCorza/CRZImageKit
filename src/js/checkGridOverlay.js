@@ -1,7 +1,7 @@
 import { entries, thumbDims } from './state.js';
 
 function getCheckPanel() {
-  return document.getElementById('side-panel-inner');
+  return document.getElementById('check-popover') || document.getElementById('side-panel-inner');
 }
 
 function anyCheckOverlayEnabled() {

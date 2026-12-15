@@ -7,8 +7,10 @@ function closeOpenInstance() {
   if (!openInstance) return;
   const { wrap, dropdown, trigger, scrollEl } = openInstance;
   dropdown.hidden = true;
+  dropdown.classList.remove('is-above');
   dropdown.style.width = '';
   trigger.setAttribute('aria-expanded', 'false');
+  trigger.classList.remove('is-open-above');
   if (dropdown.parentElement === document.body) {
     wrap.appendChild(dropdown);
   }
@@ -57,29 +59,27 @@ function rebuildOptions(dropdown, select) {
 
 function positionDropdown(trigger, dropdown) {
   const r = trigger.getBoundingClientRect();
-  const gap = 4;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  let top = r.bottom + gap;
   dropdown.hidden = false;
   dropdown.style.visibility = 'hidden';
-  dropdown.style.width = '';
-  const naturalW = dropdown.offsetWidth;
-  const triggerW = r.width;
-  const width = Math.max(naturalW, triggerW);
+  const width = r.width;
   dropdown.style.width = `${width}px`;
-  let left = r.right - width;
+  let left = r.left;
   if (left < 8) left = 8;
   if (left + width > vw - 8) left = Math.max(8, vw - 8 - width);
   const dh = dropdown.offsetHeight;
   dropdown.style.visibility = '';
-  if (top + dh > vh - 8) {
-    top = Math.max(8, r.top - gap - dh);
-  }
+
+  const openAbove = r.bottom + dh > vh - 8 && r.top - dh >= 8;
+  const top = openAbove ? Math.max(8, r.top - dh + 1) : r.bottom - 1;
+  dropdown.classList.toggle('is-above', openAbove);
+  trigger.classList.toggle('is-open-above', openAbove);
+
   dropdown.style.position = 'fixed';
   dropdown.style.top = `${top}px`;
   dropdown.style.left = `${left}px`;
-  dropdown.style.zIndex = '1100';
+  dropdown.style.zIndex = '9000';
 }
 
 function openMenu(inst) {
@@ -90,7 +90,7 @@ function openMenu(inst) {
   positionDropdown(trigger, dropdown);
   trigger.setAttribute('aria-expanded', 'true');
   setOptionAriaSelected(dropdown, select.value);
-  const scrollEl = trigger.closest('.settings-pages');
+  const scrollEl = trigger.closest('.settings-pages, .header-tool-popover, .util-mode-drawer');
   if (scrollEl) scrollEl.addEventListener('scroll', closeOpenInstance, { passive: true });
   openInstance = { wrap, dropdown, trigger, select, scrollEl: scrollEl || null };
   document.addEventListener('pointerdown', onDocPointerDown, true);

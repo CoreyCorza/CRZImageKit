@@ -8,10 +8,12 @@
   padding: 8px;
   overflow: auto;
   background: var(--bg-caption-panel);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   color: var(--text);
-  border: 1px solid #ffffff20;
+  border: 1px solid var(--bg-popover-border);
   border-radius: 8px;
-  box-shadow: 0 6px 20px #0005;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
   font-family: inherit;
   font-size: 12px;
   line-height: 1.35;
@@ -33,10 +35,11 @@
 .caption-palette button { cursor: pointer; padding: 4px 7px; background: transparent; }
 .caption-palette button:hover { background: #ffffff12; }
 .caption-palette button:disabled { opacity: 0.45; cursor: default; }
-.caption-palette :focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
-.caption-palette input { width: 100%; min-width: 0; padding: 5px 7px; background: #ffffff08; border-color: #ffffff16; }
-.caption-palette input:focus-visible { outline: none; border-color: #ffffff2b; }
-.caption-palette .caption-palette__add { background: #ffffff0e; }
+.caption-palette :focus-visible { outline: none; }
+.caption-palette input { width: 100%; min-width: 0; padding: 5px 7px; background: var(--widget1); border-color: transparent; }
+.caption-palette input:focus-visible { outline: none; background: var(--widget2); }
+.caption-palette .caption-palette__add { background: var(--widget1); color: var(--text-dim); }
+.caption-palette .caption-palette__add:hover { background: var(--widget1-hover); color: var(--text); }
 .caption-palette__add-row, .caption-palette__columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -62,7 +65,8 @@
 .caption-palette.is-pinned .caption-palette__list { max-height: none; height: 100%; }
 .caption-palette__list[data-list="sub"] { border-left: 1px solid #ffffff12; padding-left: 5px; }
 .caption-palette__row { margin: 1px 0; }
-.caption-palette__phrase { flex: 1; min-width: 0; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: grab; touch-action: none; user-select: none; }
+.caption-palette__phrase { flex: 1; min-width: 0; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: grab; touch-action: none; user-select: none; color: var(--text-dim); }
+.caption-palette__phrase:hover { color: var(--text); }
 .caption-palette__phrase:active { cursor: grabbing; }
 .caption-palette__row.is-dragging { opacity: 0.35; }
 .caption-palette__row.drop-before { box-shadow: inset 0 1px var(--text-dim); }
