@@ -214,18 +214,6 @@ export function setCapsuleMode(nextMode, { expand = null } = {}) {
   syncCapsuleModeDot();
 }
 
-export function openUtilitiesLogTab() {
-  const { panel } = ui();
-  if (!panel) return;
-  if (!dockOpen) applyAutocaptionDockOpen(true);
-  if (capsuleMode !== 'utilities') {
-    setCapsuleMode('utilities', { expand: false });
-  }
-  setActiveUtilTab('log', { expand: false, instant: true });
-  setPanelMinimized(false);
-  requestAnimationFrame(() => positionUtilTabIndicator(true));
-}
-
 export function setUtilitiesLogNotice(show = true) {
   const { panel, utilLogDot } = ui();
   if (!utilLogDot) return;

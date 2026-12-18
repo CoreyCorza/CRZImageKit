@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import {
@@ -15,7 +16,8 @@ import {
   clearEditDatasetFolders,
 } from './state.js';
 import { EDIT_DATASET_SLOTS } from './editDatasetMatching.js';
-import { loadEditDataset, exitEditDatasetMode } from './folder.js';
+import { loadFolder, loadEditDataset, exitEditDatasetMode } from './folder.js';
+import { closeViewerIfOpen } from './imageViewer.js';
 
 function parentDir(path) {
   if (!path) return undefined;
@@ -43,6 +45,10 @@ export function initEditDataset() {
   const clearAllBtn = document.getElementById('btn-edit-dataset-clear-all');
   const syncCaptionsRow = document.getElementById('edit-dataset-sync-captions-row');
   const syncCaptionsToggle = document.getElementById('edit-dataset-sync-captions-toggle');
+  const gridArea = document.getElementById('grid-area');
+  const mainDropOverlay = document.getElementById('main-drop-overlay');
+  const mainDropTitle = document.getElementById('main-drop-title');
+  const mainDropSub = document.getElementById('main-drop-sub');
 
   if (!group || !toggleBtn || !menuBtn || !panel) return;
 
@@ -51,6 +57,7 @@ export function initEditDataset() {
   let lastError = null;
   let lastStats = null;
   let draggedPathCount = 0;
+  let dragCheckSeq = 0;
 
   function positionPanel() {
     if (panel.hidden) return;
@@ -356,13 +363,40 @@ export function initEditDataset() {
     return { slot: null, inPanel };
   }
 
+  function setMainDropHighlight(active, folderCount = 0) {
+    if (!mainDropOverlay) return;
+    const show = Boolean(active && folderCount > 0);
+    mainDropOverlay.classList.toggle('is-visible', show);
+    mainDropOverlay.setAttribute('aria-hidden', show ? 'false' : 'true');
+    if (!show) return;
+    if (folderCount === 1) {
+      if (mainDropTitle) mainDropTitle.textContent = 'Open Folder';
+      if (mainDropSub) mainDropSub.textContent = 'Drop to load in Normal mode';
+    } else if (folderCount === 2) {
+      if (mainDropTitle) mainDropTitle.textContent = 'Set Up Edit Dataset';
+      if (mainDropSub) mainDropSub.textContent = 'Drop 2 folders and pick the 3rd slot';
+    } else {
+      if (mainDropTitle) mainDropTitle.textContent = 'Open Edit Dataset';
+      if (mainDropSub) mainDropSub.textContent = 'Drop 3 folders to load triplets';
+    }
+  }
+
+  function hitTestMainArea(physicalPos) {
+    if (!physicalPos || !gridArea) return false;
+    const dpr = window.devicePixelRatio || 1;
+    const x = physicalPos.x / dpr;
+    const y = physicalPos.y / dpr;
+    const r = gridArea.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  }
+
   const folderSortCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
   function folderNameOf(p) {
     return String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || '';
   }
 
-  function assignMultipleDroppedFolders(paths) {
+  function assignMultipleDroppedFolders(paths, { clearUnassigned = false } = {}) {
     // Sort naturally so Windows Explorer's "grabbed item first" HDROP order
     // never scrambles sequential folders like 01 / 02 / 03.
     const remaining = [...paths].sort((a, b) =>
@@ -386,13 +420,30 @@ export function initEditDataset() {
       }
       if (assigned[slot]) {
         setEditDatasetFolder(slot, cleanPastedPath(assigned[slot]));
+      } else if (clearUnassigned) {
+        setEditDatasetFolder(slot, '');
       }
     }
   }
 
-  // Prevent browser/WebView2 default drag-drop text insertion into inputs.
-  panel.addEventListener('dragover', (e) => { e.preventDefault(); });
-  panel.addEventListener('drop', (e) => { e.preventDefault(); });
+  function updateDragVisuals(position) {
+    const { slot, inPanel } = hitTestPanelPosition(position);
+    if (inPanel) {
+      setMainDropHighlight(false);
+      if (draggedPathCount >= 3) {
+        setDragHighlight(null, { highlightAllSlots: true });
+      } else {
+        setDragHighlight(slot, { highlightPanel: !slot && inPanel });
+      }
+      return;
+    }
+    setDragHighlight(null);
+    setMainDropHighlight(hitTestMainArea(position), draggedPathCount);
+  }
+
+  // Prevent browser/WebView2 default drag-drop navigation or text insertion.
+  window.addEventListener('dragover', (e) => { e.preventDefault(); });
+  window.addEventListener('drop', (e) => { e.preventDefault(); });
 
   try {
     getCurrentWebview().onDragDropEvent(async (event) => {
@@ -400,61 +451,96 @@ export function initEditDataset() {
       if (!payload) return;
 
       if (payload.type === 'leave') {
+        dragCheckSeq += 1;
         draggedPathCount = 0;
         setDragHighlight(null);
+        setMainDropHighlight(false);
         return;
       }
 
       if (payload.type === 'enter') {
-        draggedPathCount = Array.isArray(payload.paths) ? payload.paths.length : 0;
-      }
-
-      if (panel.hidden) {
-        setDragHighlight(null);
+        const seq = ++dragCheckSeq;
+        const rawPaths = Array.isArray(payload.paths)
+          ? payload.paths.map(cleanPastedPath).filter(Boolean)
+          : [];
+        draggedPathCount = 0;
+        if (rawPaths.length === 0) {
+          setDragHighlight(null);
+          setMainDropHighlight(false);
+          return;
+        }
+        const dirs = await invoke('resolve_dropped_folders', { paths: rawPaths }).catch(() => []);
+        if (seq !== dragCheckSeq) return;
+        draggedPathCount = dirs.length;
+        updateDragVisuals(payload.position);
         return;
       }
 
-      if (payload.type === 'enter' || payload.type === 'over') {
-        const { slot, inPanel } = hitTestPanelPosition(payload.position);
-        if (inPanel && draggedPathCount >= 3) {
-          setDragHighlight(null, { highlightAllSlots: true });
-        } else {
-          setDragHighlight(slot, { highlightPanel: !slot && inPanel });
-        }
+      if (payload.type === 'over') {
+        updateDragVisuals(payload.position);
         return;
       }
 
       if (payload.type === 'drop') {
+        dragCheckSeq += 1;
         const { slot, inPanel } = hitTestPanelPosition(payload.position);
+        const inMain = !inPanel && hitTestMainArea(payload.position);
         draggedPathCount = 0;
         setDragHighlight(null);
-        const paths = Array.isArray(payload.paths)
+        setMainDropHighlight(false);
+
+        const rawPaths = Array.isArray(payload.paths)
           ? payload.paths.map(cleanPastedPath).filter(Boolean)
           : [];
-        if (paths.length === 0 || (!slot && !inPanel)) return;
+        if (rawPaths.length === 0 || (!slot && !inPanel && !inMain)) return;
 
-        lastError = null;
-        if (paths.length >= 3) {
-          assignMultipleDroppedFolders(paths.slice(0, 3));
-        } else if (paths.length === 2) {
-          const ordered = [...paths].sort((a, b) =>
-            folderSortCollator.compare(folderNameOf(a), folderNameOf(b)),
-          );
-          const startIdx = slot ? Math.max(0, EDIT_DATASET_SLOTS.indexOf(slot)) : 0;
-          const targetSlots = EDIT_DATASET_SLOTS.slice(startIdx).concat(
-            EDIT_DATASET_SLOTS.slice(0, startIdx),
-          );
-          for (let i = 0; i < ordered.length; i += 1) {
-            setEditDatasetFolder(targetSlots[i], ordered[i]);
+        const dirs = await invoke('resolve_dropped_folders', { paths: rawPaths }).catch(() => []);
+        if (dirs.length === 0) return;
+
+        if (slot || inPanel) {
+          lastError = null;
+          if (dirs.length >= 3) {
+            assignMultipleDroppedFolders(dirs.slice(0, 3));
+          } else if (dirs.length === 2) {
+            const ordered = [...dirs].sort((a, b) =>
+              folderSortCollator.compare(folderNameOf(a), folderNameOf(b)),
+            );
+            const startIdx = slot ? Math.max(0, EDIT_DATASET_SLOTS.indexOf(slot)) : 0;
+            const targetSlots = EDIT_DATASET_SLOTS.slice(startIdx).concat(
+              EDIT_DATASET_SLOTS.slice(0, startIdx),
+            );
+            for (let i = 0; i < ordered.length; i += 1) {
+              setEditDatasetFolder(targetSlots[i], ordered[i]);
+            }
+          } else if (slot) {
+            setEditDatasetFolder(slot, dirs[0]);
+          } else {
+            const firstEmpty = EDIT_DATASET_SLOTS.find((s) => !editDatasetFolders[s]?.trim());
+            if (!firstEmpty) return;
+            setEditDatasetFolder(firstEmpty, dirs[0]);
           }
-        } else if (slot) {
-          setEditDatasetFolder(slot, paths[0]);
-        } else {
-          const firstEmpty = EDIT_DATASET_SLOTS.find((s) => !editDatasetFolders[s]?.trim());
-          if (!firstEmpty) return;
-          setEditDatasetFolder(firstEmpty, paths[0]);
+          await applyModeChange({ forceReload: true });
+          return;
         }
-        await applyModeChange({ forceReload: true });
+
+        if (inMain) {
+          closeViewerIfOpen();
+          lastError = null;
+          if (dirs.length === 1) {
+            closePanel();
+            await loadFolder(dirs[0]);
+          } else if (dirs.length >= 3) {
+            assignMultipleDroppedFolders(dirs.slice(0, 3), { clearUnassigned: true });
+            setEditDatasetEnabled(true);
+            closePanel();
+            await applyModeChange({ forceReload: true });
+          } else {
+            assignMultipleDroppedFolders(dirs, { clearUnassigned: true });
+            setEditDatasetEnabled(true);
+            await applyModeChange();
+            openPanel();
+          }
+        }
       }
     }).catch((err) => console.error('editDataset onDragDropEvent', err));
   } catch (err) {

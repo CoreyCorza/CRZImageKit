@@ -25,6 +25,8 @@ let abDimsEl;
 let abSwapBtn;
 let abSwapPrimaryEl;
 let abSwapSecondaryEl;
+let transformBar = null;
+let transformBusy = false;
 let c2Pane;
 let c2Stage;
 let c2Img;
@@ -223,6 +225,47 @@ function syncAbSwapButton() {
   if (abSwapSecondaryEl) abSwapSecondaryEl.textContent = abSwapped ? 'Target' : 'Control 1';
 }
 
+function syncTransformBar() {
+  if (!transformBar) return;
+  const show = isOpen() && !isEditDatasetActive() && !isTripletEntry() && Boolean(entries[currentIndex]?.path);
+  transformBar.hidden = !show;
+  transformBar.classList.toggle('is-busy', transformBusy);
+  for (const btn of transformBar.querySelectorAll('button')) {
+    btn.disabled = transformBusy;
+  }
+}
+
+async function applyViewerTransform(op) {
+  if (transformBusy || !isOpen() || isEditDatasetActive() || isTripletEntry()) return;
+  const entry = entries[currentIndex];
+  if (!entry?.path) return;
+  if (cropMode) exitCrop();
+
+  const path = entry.path;
+  const idx = currentIndex;
+  transformBusy = true;
+  syncTransformBar();
+  try {
+    await invoke('transform_image', { path, op });
+    editedVersions.set(path, Date.now());
+    if (isOpen() && entries[currentIndex]?.path === path) {
+      img.src = viewerSrc(path);
+    }
+    try {
+      await invoke('rethumb', {
+        scanId: currentScanId,
+        items: [{ index: idx, path }],
+        highRes: highResThumbs,
+      });
+    } catch { /* thumbnail refresh is best-effort */ }
+  } catch (err) {
+    console.error('transform_image failed:', err);
+  } finally {
+    transformBusy = false;
+    syncTransformBar();
+  }
+}
+
 function syncTripletDimsUI() {
   const entry = entries[currentIndex];
   if (!entry?.isTriplet) {
@@ -414,6 +457,7 @@ function showImage(index) {
   renderViewerEntry(entry);
   loadCaptionForCurrent();
   updateCounter();
+  syncTransformBar();
   scrollGridToIndex(index);
 }
 
@@ -529,6 +573,7 @@ function closeImageViewer() {
   }
   if (c2Pane) c2Pane.hidden = true;
   if (abSwapBtn) abSwapBtn.hidden = true;
+  if (transformBar) transformBar.hidden = true;
   if (abMissingEl) abMissingEl.hidden = true;
   if (abBadgeEl) abBadgeEl.hidden = true;
   if (abDimsEl) abDimsEl.hidden = true;
@@ -570,6 +615,7 @@ function openImageViewer(index) {
   root.removeAttribute('hidden');
   root.setAttribute('aria-hidden', 'false');
   syncAbSwapButton();
+  syncTransformBar();
   document.body.style.overflow = 'hidden';
   if (counterEl) counterEl.hidden = false;
   loadCaptionForCurrent();
@@ -852,6 +898,18 @@ export function initImageViewer() {
   captionInput = document.getElementById('image-viewer-caption');
   captionStatusEl = document.getElementById('image-viewer-caption-status');
 
+  transformBar = document.getElementById('image-viewer-transform-bar');
+  if (transformBar) {
+    transformBar.addEventListener('pointerdown', (e) => e.stopPropagation());
+    transformBar.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const btn = e.target.closest('button[data-viewer-transform]');
+      if (!btn || btn.disabled) return;
+      void applyViewerTransform(btn.dataset.viewerTransform);
+      root.focus({ preventScroll: true });
+    });
+  }
+
   const paletteToggleBtn = document.getElementById('image-viewer-palette-toggle');
   const syncPaletteToggleUI = (enabled) => {
     if (!paletteToggleBtn) return;
@@ -962,8 +1020,9 @@ export function initImageViewer() {
   root.addEventListener('click', (e) => {
     if (e.button !== 0) return;
     if (cropMode || suppressBackdropClose) return;
-    // Clicks inside the caption panel must not dismiss the viewer.
+    // Clicks inside the caption panel or transform toolbar must not dismiss the viewer.
     if (captionPanel && captionPanel.contains(e.target)) return;
+    if (transformBar && transformBar.contains(e.target)) return;
     closeImageViewer();
   });
 

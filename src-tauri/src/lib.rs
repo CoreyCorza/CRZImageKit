@@ -1,4 +1,5 @@
 mod batch_ops;
+mod dataset_health;
 mod insert_word;
 mod move_to;
 mod watchdog;
@@ -1355,6 +1356,22 @@ fn path_for_explorer_select(path: &Path) -> Result<String, String> {
 }
 
 #[tauri::command]
+fn resolve_dropped_folders(paths: Vec<String>) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    let mut dirs = Vec::new();
+    for raw in paths {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if Path::new(trimmed).is_dir() && seen.insert(trimmed.to_lowercase()) {
+            dirs.push(trimmed.to_string());
+        }
+    }
+    dirs
+}
+
+#[tauri::command]
 fn reveal_in_explorer(path: String) -> Result<(), String> {
     let p = Path::new(&path);
     if !p.exists() {
@@ -1430,18 +1447,23 @@ pub fn run() {
             cancel_llama_caption,
             watermark_scan::scan_watermarks,
             watermark_scan::cancel_watermark_scan,
+            dataset_health::analyze_dataset_health,
+            dataset_health::cancel_dataset_health,
             caption_image,
             get_gpu_vram,
+            resolve_dropped_folders,
             reveal_in_explorer,
             batch_ops::convert_images,
             batch_ops::rename_images,
             batch_ops::resize_images,
+            batch_ops::list_images_in_subdirs,
             batch_ops::check_images,
             batch_ops::delete_files,
             move_to::list_move_destinations,
             move_to::move_image_to_subdir,
             batch_ops::find_orphan_captions,
             batch_ops::crop_image,
+            batch_ops::transform_image,
             batch_ops::cancel_current_task,
             watchdog::get_watch_state,
             watchdog::set_folders,

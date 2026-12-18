@@ -127,3 +127,112 @@
 .cfind-row-replace:hover {
   background: rgba(255, 255, 255, 0.13);
 }
+
+/* ── Caption Check (Missing) & Vary Keyword (%) ── */
+
+.cfind-status--ok {
+  color: var(--accent);
+}
+
+.cfind-action-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.cfind-action-row .panel-btn-primary {
+  width: auto;
+  flex: 1 1 auto;
+  margin-top: 0;
+}
+
+.cfind-action-row [hidden] {
+  display: none;
+}
+
+.cfind-btn-secondary {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border: none;
+  border-radius: 6px;
+  background: var(--widget1);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: var(--text-size-small);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--hover-transition) ease, color var(--hover-transition) ease;
+}
+
+.cfind-btn-secondary:hover:not(:disabled) {
+  background: var(--widget1-hover);
+  color: var(--text);
+}
+
+.cfind-btn-secondary:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.cfind-missing-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 8px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.cfind-missing-list[hidden] {
+  display: none;
+}
+
+.cfind-missing-item {
+  width: 100%;
+  padding: 4px 7px;
+  border: none;
+  border-radius: 5px;
+  background: var(--widget1);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: var(--text-size-small);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--hover-transition) ease, color var(--hover-transition) ease;
+}
+
+.cfind-missing-item:hover {
+  background: var(--widget1-hover);
+  color: var(--accent);
+}
+
+.cfind-vary-alt-row {
+  align-items: flex-start;
+}
+
+.cfind-vary-textarea {
+  resize: vertical;
+  min-height: 44px;
+  line-height: 1.35;
+  font-family: inherit;
+}
+
+.cfind-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 8px;
+}
+
+.cfind-slider-val {
+  min-width: 34px;
+  text-align: right;
+  font-size: var(--text-size-small);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}

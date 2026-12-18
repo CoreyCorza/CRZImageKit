@@ -7,9 +7,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  /* Bottom padding is always reserved so toggling the crop toolbar doesn't
-     shift the image up/down (see .viewer-crop-toolbar). */
-  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(76px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  /* Top & bottom padding reserve room for the top transform toolbar and
+     bottom crop toolbar so toggling either never shifts the image. */
+  padding: max(60px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(76px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   box-sizing: border-box;
   background: rgba(0, 0, 0, 0.466);
   backdrop-filter: blur(8px);
@@ -64,6 +64,76 @@
   justify-content: center;
   min-width: 0;
   min-height: 0;
+}
+
+/* Floating top-center orientation toolbar (normal mode only) */
+.viewer-transform-bar {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 13050;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px;
+  border: 1px solid var(--bg-popover-border);
+  border-radius: 9px;
+  background: var(--bg-popover);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  transition: opacity 0.14s ease;
+}
+
+.viewer-transform-bar[hidden] {
+  display: none !important;
+}
+
+.image-viewer--triplet .viewer-transform-bar {
+  display: none !important;
+}
+
+.viewer-transform-bar.is-busy {
+  opacity: 0.65;
+}
+
+.viewer-transform-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background var(--hover-transition) ease, color var(--hover-transition) ease;
+}
+
+.viewer-transform-btn:hover:not(:disabled) {
+  background: var(--widget1-hover);
+  color: var(--text);
+}
+
+.viewer-transform-btn:active:not(:disabled) {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.viewer-transform-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.viewer-transform-sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 0 3px;
+  flex-shrink: 0;
 }
 
 /* Floating top-right toggle for the pinned side caption helper */
@@ -166,7 +236,7 @@
 
 .image-viewer__img {
   max-width: calc(100vw - 720px);
-  max-height: calc(100vh - 96px);
+  max-height: calc(100vh - 136px);
   width: auto;
   height: auto;
   min-width: 0;

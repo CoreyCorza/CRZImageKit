@@ -65,3 +65,56 @@
   color: var(--text-dim);
   font-size: 13px;
 }
+
+/* ── Main workspace folder drag-and-drop overlay ── */
+
+.main-drop-overlay {
+  position: absolute;
+  inset: 10px;
+  z-index: 6500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: rgba(16, 17, 20, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px dashed rgba(var(--accent-rgb), 0.36);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.main-drop-overlay.is-visible {
+  opacity: 1;
+}
+
+.main-drop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 28px;
+  border-radius: 12px;
+  background: var(--bg-panel-bg);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+  text-align: center;
+}
+
+.main-drop-icon {
+  color: var(--accent);
+  opacity: 0.9;
+}
+
+.main-drop-title {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.main-drop-sub {
+  color: var(--text-dim);
+  font-size: 11px;
+}

@@ -1,2 +1,4 @@
 src-tauri/resources/watermark-detector.exe filter=lfs diff=lfs merge=lfs -text
 src-tauri/resources/watermark.onnx filter=lfs diff=lfs merge=lfs -text
+src-tauri/resources/dataset-health.exe filter=lfs diff=lfs merge=lfs -text
+src-tauri/resources/dinov2-small.onnx filter=lfs diff=lfs merge=lfs -text

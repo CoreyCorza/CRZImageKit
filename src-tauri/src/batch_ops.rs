@@ -1922,6 +1922,106 @@ pub fn crop_image(path: String, x: u32, y: u32, width: u32, height: u32) -> Resu
     Ok(())
 }
 
+#[tauri::command]
+pub fn transform_image(path: String, op: String) -> Result<(), String> {
+    let p = Path::new(&path);
+    if !p.is_file() {
+        return Err(format!("Not a file: {}", path));
+    }
+    if !is_image_file(p) {
+        return Err(format!("Not a supported image file: {}", path));
+    }
+    let img = open_image_for_convert(p)?;
+    let transformed = match op.as_str() {
+        "flip_h" => img.fliph(),
+        "flip_v" => img.flipv(),
+        "rotate_cw" => img.rotate90(),
+        "rotate_ccw" => img.rotate270(),
+        _ => return Err(format!("Unsupported transform operation: {}", op)),
+    };
+
+    let fmt = ImageFormat::from_path(p).map_err(|e| format!("{} — {}", path, e))?;
+    let parent = p.parent().ok_or("No parent path")?;
+    let name = p
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| format!("Bad file name: {}", path))?;
+    let tmp = parent.join(format!("__crz_transforming__{name}"));
+    if tmp.exists() {
+        let _ = fs::remove_file(&tmp);
+    }
+    transformed
+        .save_with_format(&tmp, fmt)
+        .map_err(|e| format!("{} — {}", tmp.display(), e))?;
+
+    if let Ok(meta) = fs::metadata(p) {
+        let mut perms = meta.permissions();
+        if perms.readonly() {
+            perms.set_readonly(false);
+            let _ = fs::set_permissions(p, perms);
+        }
+    }
+
+    if let Err(e) = fs::remove_file(p) {
+        let _ = fs::remove_file(&tmp);
+        return Err(format!("remove {}: {}", p.display(), e));
+    }
+    if let Err(e) = fs::rename(&tmp, p) {
+        return Err(format!("replace {}: {}", p.display(), e));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod transform_image_tests {
+    use super::transform_image;
+    use image::{Rgb, RgbImage};
+    use std::fs;
+
+    #[test]
+    fn flips_and_rotates_pixels_in_place() {
+        let dir = std::env::temp_dir().join(format!(
+            "crz-imagekit-transform-test-{}",
+            uuid::Uuid::new_v4()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("sample.png");
+
+        // 2x3 image with distinct top-left (red) and bottom-right (blue)
+        let mut img = RgbImage::from_pixel(2, 3, Rgb([0, 0, 0]));
+        img.put_pixel(0, 0, Rgb([255, 0, 0]));
+        img.put_pixel(1, 2, Rgb([0, 0, 255]));
+        img.save(&path).unwrap();
+
+        let p_str = path.to_string_lossy().into_owned();
+
+        // Flip horizontally: (0,0) red -> (1,0)
+        transform_image(p_str.clone(), "flip_h".into()).unwrap();
+        let after_h = image::open(&path).unwrap().to_rgb8();
+        assert_eq!(after_h.dimensions(), (2, 3));
+        assert_eq!(*after_h.get_pixel(1, 0), Rgb([255, 0, 0]));
+
+        // Flip vertically: (1,0) red -> (1,2)
+        transform_image(p_str.clone(), "flip_v".into()).unwrap();
+        let after_v = image::open(&path).unwrap().to_rgb8();
+        assert_eq!(after_v.dimensions(), (2, 3));
+        assert_eq!(*after_v.get_pixel(1, 2), Rgb([255, 0, 0]));
+
+        // Rotate 90 CW: 2x3 becomes 3x2
+        transform_image(p_str.clone(), "rotate_cw".into()).unwrap();
+        let after_cw = image::open(&path).unwrap().to_rgb8();
+        assert_eq!(after_cw.dimensions(), (3, 2));
+
+        // Rotate 90 CCW: back to 2x3 with red at (1,2)
+        transform_image(p_str, "rotate_ccw".into()).unwrap();
+        let after_ccw = image::open(&path).unwrap().to_rgb8();
+        assert_eq!(after_ccw.dimensions(), (2, 3));
+        assert_eq!(*after_ccw.get_pixel(1, 2), Rgb([255, 0, 0]));
+
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
+
 /// Returns the full paths of `.txt` files in `folder` that have no image file
 /// with the same stem (e.g. `cat.txt` with no `cat.png`/`cat.jpg`/…). These are
 /// caption sidecars left behind after their image was deleted. Sorted by name.
@@ -2033,4 +2133,72 @@ pub async fn check_images(
     .map_err(|e| format!("check_images task failed: {}", e))??;
     emit_task_progress(&app, 100.0);
     Ok(result)
+}
+
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubdirImagesResult {
+    pub paths: Vec<String>,
+    pub subdir_count: u32,
+}
+
+#[tauri::command]
+pub fn list_images_in_subdirs(root: String) -> Result<SubdirImagesResult, String> {
+    let dir = Path::new(&root);
+    if !dir.is_dir() {
+        return Err(format!("Not a directory: {}", root));
+    }
+    let mut paths: Vec<String> = Vec::new();
+    let mut subdirs_with_images: HashSet<PathBuf> = HashSet::new();
+    for entry in walkdir::WalkDir::new(dir)
+        .min_depth(2)
+        .into_iter()
+        .filter_map(|e| e.ok())
+    {
+        if entry.file_type().is_file() && is_image_file(entry.path()) {
+            if let Some(parent) = entry.path().parent() {
+                subdirs_with_images.insert(parent.to_path_buf());
+            }
+            paths.push(entry.path().to_string_lossy().into_owned());
+        }
+    }
+    paths.sort_by(|a, b| natord::compare(a, b));
+    Ok(SubdirImagesResult {
+        paths,
+        subdir_count: subdirs_with_images.len() as u32,
+    })
+}
+
+#[cfg(test)]
+mod subdir_images_tests {
+    use super::list_images_in_subdirs;
+    use std::fs;
+
+    #[test]
+    fn lists_only_images_inside_subdirectories() {
+        let root = std::env::temp_dir().join(format!(
+            "crz-imagekit-subdirs-test-{}",
+            uuid::Uuid::new_v4()
+        ));
+        let sub_a = root.join("sub_a");
+        let sub_b = root.join("sub_b");
+        let nested = sub_b.join("nested");
+        fs::create_dir_all(&sub_a).unwrap();
+        fs::create_dir_all(&nested).unwrap();
+
+        // Direct image in root should be skipped (depth 1)
+        fs::write(root.join("root.jpg"), b"x").unwrap();
+        // Images inside subdirs (depth >= 2) should be included
+        fs::write(sub_a.join("a1.png"), b"x").unwrap();
+        fs::write(sub_a.join("a1.txt"), b"caption").unwrap();
+        fs::write(sub_b.join("b1.webp"), b"x").unwrap();
+        fs::write(nested.join("n1.jpg"), b"x").unwrap();
+
+        let res = list_images_in_subdirs(root.to_string_lossy().into_owned()).unwrap();
+        assert_eq!(res.paths.len(), 3);
+        assert_eq!(res.subdir_count, 3);
+        assert!(res.paths.iter().all(|p| !p.ends_with("root.jpg") && !p.ends_with(".txt")));
+
+        fs::remove_dir_all(root).unwrap();
+    }
 }

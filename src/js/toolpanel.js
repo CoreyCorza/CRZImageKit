@@ -420,6 +420,19 @@ function clearSelection() {
   refreshVisibleSelectStyles();
 }
 
+export function selectGridIndices(indices) {
+  selectedIndices.clear();
+  for (const idx of indices) {
+    if (Number.isInteger(idx) && idx >= 0 && idx < entries.length) {
+      selectedIndices.add(idx);
+    }
+  }
+  if (selectedIndices.size > 0 && interactionMode !== 'select') {
+    setInteractionMode('select');
+  }
+  syncSelectModeUI(interactionMode === 'select');
+}
+
 function onGlobalShortcutKey(e) {
   if (e.ctrlKey || e.metaKey || e.repeat) return;
   if (isEditableTarget(e.target)) return;

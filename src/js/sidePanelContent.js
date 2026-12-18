@@ -14,6 +14,7 @@ import { initPanelSelects } from './panelSelect.js';
 import { initWatchdogPanel } from './watchdog.js';
 import { initCaptionSearchPanel } from './captionSearch.js';
 import { initWatermarkScan } from './watermarkScan.js';
+import { initDatasetHealth } from './datasetHealth.js';
 import { initPopover } from './popover.js';
 import { columns, cellBlockHeight, visibleCells, refreshVisibleBookmarkStyles, onBookmarkChanged, scheduleRender } from './grid.js';
 
@@ -144,6 +145,15 @@ export function initSidePanelContent() {
           <input type="number" id="resize-max-px" class="panel-input panel-input-num" autocomplete="off" value="1280" min="1" max="99999" step="1">
         </div>
         <button type="button" class="panel-btn-primary" id="btn-panel-resize">Resize</button>
+        <div class="resize-all-subdirs-row" id="resize-all-subdirs-row" hidden>
+          <label class="panel-check panel-check--switch">
+            <span class="panel-switch-wrap">
+              <input type="checkbox" id="resize-all-subdirs" class="panel-switch-input" autocomplete="off">
+              <span class="panel-switch" aria-hidden="true"><span class="panel-switch-knob"></span></span>
+            </span>
+            <span id="resize-all-subdirs-label">All subfolders</span>
+          </label>
+        </div>
       </div>
 
       <div class="util-pane" data-util-pane="split" id="panel-card-split" role="tabpanel" aria-label="Split">
@@ -405,6 +415,39 @@ export function initSidePanelContent() {
           <h3 class="panel-check-subheader" id="cfind-results-header">Matches</h3>
           <div class="cfind-results" id="cfind-results"></div>
         </div>
+        <div class="panel-utility-card">
+          <h3 class="panel-check-subheader">Caption Check (Missing)</h3>
+          <div class="panel-row">
+            <label class="panel-field-label" for="ccheck-term">Require</label>
+            <input type="text" id="ccheck-term" class="panel-input" autocomplete="off" placeholder="word or phrase">
+          </div>
+          <p class="panel-field-hint cfind-status" id="ccheck-summary" role="status" aria-live="polite"></p>
+          <div class="cfind-action-row">
+            <button type="button" class="panel-btn-primary" id="ccheck-select" disabled>Select Missing</button>
+            <button type="button" class="cfind-btn-secondary" id="ccheck-flag" disabled>Flag Missing</button>
+            <button type="button" class="cfind-btn-secondary" id="ccheck-clear-flags" hidden>Clear</button>
+          </div>
+          <div class="cfind-missing-list" id="ccheck-list" hidden></div>
+        </div>
+        <div class="panel-utility-card">
+          <h3 class="panel-check-subheader">Vary Keyword (%)</h3>
+          <div class="panel-row">
+            <label class="panel-field-label" for="cvary-target">Target</label>
+            <input type="text" id="cvary-target" class="panel-input" autocomplete="off" placeholder="overused word or phrase">
+          </div>
+          <div class="panel-row cfind-vary-alt-row">
+            <label class="panel-field-label" for="cvary-alt">Replace with</label>
+            <textarea id="cvary-alt" class="panel-input cfind-vary-textarea" rows="2" autocomplete="off" placeholder="alternative (one per line for multiple)"></textarea>
+          </div>
+          <div class="cfind-slider-row">
+            <span class="panel-field-label">Replace %</span>
+            <input type="range" id="cvary-pct" class="popover-slider" min="5" max="100" step="5" value="50" autocomplete="off">
+            <span class="cfind-slider-val" id="cvary-pct-val">50%</span>
+          </div>
+          <p class="panel-field-hint cfind-status" id="cvary-preview"></p>
+          <button type="button" class="panel-btn-primary" id="cvary-apply" disabled>Replace Random %</button>
+          <p class="panel-field-hint cfind-status" id="cvary-status" role="status" aria-live="polite"></p>
+        </div>
       </div>
     `;
   }
@@ -435,27 +478,30 @@ export function initSidePanelContent() {
     `;
   }
 
-  const headerToolPairs = [
-    ['btn-header-check', 'check-popover'],
-    ['btn-header-bookmarks', 'bookmarks-popover'],
-    ['btn-header-watchdog', 'watchdog-popover'],
-    ['btn-header-captions', 'captions-popover'],
-    ['btn-header-watermarks', 'watermarks-popover'],
-  ];
-  for (const [btnId, popId] of headerToolPairs) {
-    const trigger = document.getElementById(btnId);
-    const pop = document.getElementById(popId);
-    if (trigger && pop) {
-      initPopover(trigger, pop, {
-        placement: 'bottom-left',
-        delay: 0,
-        group: 'header-tools',
-        buildContent: popId === 'bookmarks-popover' ? () => renderBookmarkList() : undefined,
-      });
-    }
+  const healthPopover = document.getElementById('health-popover');
+  if (healthPopover) {
+    healthPopover.innerHTML = `
+      <div class="panel-utility-panel">
+        <div class="panel-utility-card dh-card">
+          <h3 class="panel-check-subheader">Dataset Health</h3>
+          <div id="health-aspect-box" class="dh-aspect-top"></div>
+          <div id="health-captions-box" class="dh-aspect-top"></div>
+          <p class="panel-field-hint dh-card-hint">Embedding analysis (DINOv2) for near-duplicates, visual outliers, subject hotspots, and aspect entanglement.</p>
+          <div class="dh-actions">
+            <button type="button" id="health-analyze-btn" class="panel-btn-primary">Analyze Dataset</button>
+            <button type="button" id="health-cancel-btn" class="dh-btn-secondary" hidden>Cancel</button>
+            <button type="button" id="health-clear-flags-btn" class="dh-btn-secondary">Clear Flags</button>
+          </div>
+          <div class="dh-progress-wrap" id="health-progress-wrap" hidden>
+            <div class="dh-progress-fill" id="health-progress-fill"></div>
+          </div>
+          <p id="health-status" class="panel-field-hint dh-status" role="status" aria-live="polite"></p>
+          <p id="health-stale-note" class="dh-stale-note" hidden>Folder changed since last analysis — click Analyze to refresh.</p>
+        </div>
+        <div id="health-results" class="dh-results" hidden></div>
+      </div>
+    `;
   }
-
-  initWatermarkScan();
 
   function scrollGridToIndex(index) {
     if (index < 0 || !gridContainer) return;
@@ -471,6 +517,53 @@ export function initSidePanelContent() {
       gridContainer.scrollTop = cellBot - gridContainer.clientHeight + CELL_GAP;
     }
   }
+
+  function jumpToPath(path) {
+    const idx = entries.findIndex((e) => e.path === path);
+    if (idx < 0) return;
+    scrollGridToIndex(idx);
+    requestAnimationFrame(() => {
+      scheduleRender();
+      requestAnimationFrame(() => {
+        const cell = visibleCells.get(idx);
+        if (!cell) return;
+        cell.classList.remove('thumb-cell--viewer-flash');
+        void cell.offsetWidth;
+        cell.classList.add('thumb-cell--viewer-flash');
+        cell.addEventListener('animationend', () => {
+          cell.classList.remove('thumb-cell--viewer-flash');
+        }, { once: true });
+      });
+    });
+  }
+
+  const healthApi = initDatasetHealth({ jumpToPath });
+
+  const headerToolPairs = [
+    ['btn-header-check', 'check-popover'],
+    ['btn-header-bookmarks', 'bookmarks-popover'],
+    ['btn-header-watchdog', 'watchdog-popover'],
+    ['btn-header-captions', 'captions-popover'],
+    ['btn-header-watermarks', 'watermarks-popover'],
+    ['btn-header-health', 'health-popover'],
+  ];
+  for (const [btnId, popId] of headerToolPairs) {
+    const trigger = document.getElementById(btnId);
+    const pop = document.getElementById(popId);
+    if (trigger && pop) {
+      let buildContent;
+      if (popId === 'bookmarks-popover') buildContent = () => renderBookmarkList();
+      else if (popId === 'health-popover') buildContent = () => healthApi?.onPopoverOpen?.();
+      initPopover(trigger, pop, {
+        placement: 'bottom-left',
+        delay: 0,
+        group: 'header-tools',
+        buildContent,
+      });
+    }
+  }
+
+  initWatermarkScan();
 
   function fileNameFromPath(p) {
     const s = String(p).replace(/[/\\]+$/, '');

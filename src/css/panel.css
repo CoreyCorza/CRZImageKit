@@ -545,6 +545,14 @@
   align-items: center;
 }
 
+.resize-all-subdirs-row {
+  margin-top: 10px;
+}
+
+.resize-all-subdirs-row[hidden] {
+  display: none;
+}
+
 .convert-source-filter-options {
   flex: 0 0 auto;
   min-width: 0;

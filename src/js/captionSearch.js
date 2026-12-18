@@ -3,21 +3,33 @@ import {
   entries, gridContainer, CELL_GAP, selectedIndices, currentFolder, currentScanId,
   applySavedCaptionBatch, finishSavedCaptionBatches,
   getCaptionForPath, setCaptionForPath, onCaptionChanged,
+  setVerifyFlagged, clearVerifyFlagged, verifyReasons,
 } from './state.js';
-import { columns, cellBlockHeight, visibleCells, scheduleRender, syncVisibleCaptionInputsFromState } from './grid.js';
+import {
+  columns, cellBlockHeight, visibleCells, scheduleRender,
+  syncVisibleCaptionInputsFromState, refreshVisibleVerifyFlags,
+} from './grid.js';
 import { insertionPaths, insertInBatches } from './insertWord.js';
 import { setCaptionHighlight } from './captionHighlight.js';
+import { selectGridIndices } from './toolpanel.js';
+import {
+  buildCaptionMatcher,
+  countCaptionMatches,
+  findMissingCaptionItems,
+  parseAlternatives,
+  planVaryReplacements,
+} from './captionTools.js';
 
 // Find & Replace across all loaded captions. Captions live in state
 // (getCaptionForPath), sourced from the sidecar .txt files; writes go back to
 // both state and the sidecars via save_caption_sidecars.
 
+const MISSING_REASON_PREFIX = 'Missing: ';
+
 let els = null;
 let searchDebounce = null;
-
-function escapeRegExp(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+let checkDebounce = null;
+let lastMissingItems = [];
 
 function currentOptions() {
   return {
@@ -27,22 +39,12 @@ function currentOptions() {
 }
 
 /** Fresh (stateful) global regex for the term, or null if the term is empty. */
-function buildMatcher(term, { caseSensitive, wholeWord }) {
-  if (!term) return null;
-  let pattern = escapeRegExp(term);
-  if (wholeWord) pattern = `\\b${pattern}\\b`;
-  try {
-    return new RegExp(pattern, caseSensitive ? 'g' : 'gi');
-  } catch {
-    return null;
-  }
+function buildMatcher(term, opts) {
+  return buildCaptionMatcher(term, opts);
 }
 
 function countMatches(text, term, opts) {
-  const m = buildMatcher(term, opts);
-  if (!m) return 0;
-  const found = text.match(m);
-  return found ? found.length : 0;
+  return countCaptionMatches(text, term, opts);
 }
 
 function setStatus(text) {
@@ -224,6 +226,203 @@ function scheduleSearch() {
   searchDebounce = setTimeout(renderResults, 200);
 }
 
+// ── Caption Check (Missing word/phrase) ──
+
+function clearMissingCaptionFlags() {
+  let cleared = 0;
+  for (const [path, reason] of [...verifyReasons.entries()]) {
+    if (!reason || !reason.includes(MISSING_REASON_PREFIX)) continue;
+    const kept = reason
+      .split(';')
+      .map((s) => s.trim())
+      .filter((s) => s && !s.startsWith(MISSING_REASON_PREFIX));
+    if (kept.length > 0) setVerifyFlagged(path, kept.join('; '));
+    else clearVerifyFlagged(path);
+    cleared += 1;
+  }
+  refreshVisibleVerifyFlags();
+  syncMissingClearBtn();
+  return cleared;
+}
+
+function hasAnyMissingCaptionFlags() {
+  for (const reason of verifyReasons.values()) {
+    if (reason && reason.includes(MISSING_REASON_PREFIX)) return true;
+  }
+  return false;
+}
+
+function syncMissingClearBtn() {
+  if (els?.checkClearFlagsBtn) {
+    els.checkClearFlagsBtn.hidden = !hasAnyMissingCaptionFlags();
+  }
+}
+
+function renderMissingCheck() {
+  if (!els?.checkInput) return;
+  const term = els.checkInput.value.trim();
+  const opts = currentOptions();
+  els.checkList.replaceChildren();
+  syncMissingClearBtn();
+
+  if (!term) {
+    lastMissingItems = [];
+    els.checkSummary.textContent = '';
+    els.checkSummary.classList.remove('cfind-status--ok');
+    els.checkSelectBtn.disabled = true;
+    els.checkFlagBtn.disabled = true;
+    els.checkList.hidden = true;
+    return;
+  }
+
+  if (entries.length === 0) {
+    lastMissingItems = [];
+    els.checkSummary.textContent = 'Open a folder with images first.';
+    els.checkSummary.classList.remove('cfind-status--ok');
+    els.checkSelectBtn.disabled = true;
+    els.checkFlagBtn.disabled = true;
+    els.checkList.hidden = true;
+    return;
+  }
+
+  lastMissingItems = findMissingCaptionItems(entries, getCaptionForPath, term, opts);
+  const n = lastMissingItems.length;
+  els.checkSelectBtn.disabled = n === 0;
+  els.checkFlagBtn.disabled = n === 0;
+
+  if (n === 0) {
+    els.checkSummary.textContent = `All ${entries.length} captions contain "${term}".`;
+    els.checkSummary.classList.add('cfind-status--ok');
+    els.checkList.hidden = true;
+    return;
+  }
+
+  els.checkSummary.classList.remove('cfind-status--ok');
+  els.checkSummary.textContent = `${n} of ${entries.length} image${entries.length === 1 ? '' : 's'} missing "${term}".`;
+  els.checkList.hidden = false;
+
+  for (const item of lastMissingItems.slice(0, 200)) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cfind-missing-item';
+    btn.textContent = item.filename;
+    btn.addEventListener('click', () => jumpToIndex(item.index));
+    els.checkList.appendChild(btn);
+  }
+  if (n > 200) {
+    const more = document.createElement('p');
+    more.className = 'panel-field-hint';
+    more.textContent = `Showing first 200 of ${n} missing images (Select / Flag applies to all ${n}).`;
+    els.checkList.appendChild(more);
+  }
+}
+
+function scheduleMissingCheck() {
+  if (checkDebounce) clearTimeout(checkDebounce);
+  checkDebounce = setTimeout(renderMissingCheck, 150);
+}
+
+function selectMissingImages() {
+  if (!lastMissingItems.length) return;
+  const indices = lastMissingItems.map((x) => x.index);
+  selectGridIndices(indices);
+  els.checkSummary.textContent = `Selected ${indices.length} image${indices.length === 1 ? '' : 's'} missing "${els.checkInput.value.trim()}".`;
+}
+
+function flagMissingImages() {
+  if (!lastMissingItems.length) return;
+  const term = els.checkInput.value.trim();
+  clearMissingCaptionFlags();
+  const reasonText = `${MISSING_REASON_PREFIX}"${term}"`;
+  for (const item of lastMissingItems) {
+    const prev = verifyReasons.get(item.path);
+    if (!prev) setVerifyFlagged(item.path, reasonText);
+    else if (!prev.includes(reasonText)) setVerifyFlagged(item.path, `${prev}; ${reasonText}`);
+  }
+  refreshVisibleVerifyFlags();
+  syncMissingClearBtn();
+  els.checkSummary.textContent = `Flagged ${lastMissingItems.length} image${lastMissingItems.length === 1 ? '' : 's'} missing "${term}".`;
+}
+
+// ── Vary Keyword (% random replacement with alternatives) ──
+
+function renderVaryPreview() {
+  if (!els?.varyTarget) return;
+  const target = els.varyTarget.value;
+  const alts = parseAlternatives(els.varyAlt.value);
+  const pct = Number(els.varyPct.value) || 50;
+  if (els.varyPctVal) els.varyPctVal.textContent = `${pct}%`;
+
+  if (!target) {
+    els.varyPreview.textContent = '';
+    els.varyApplyBtn.disabled = true;
+    return;
+  }
+
+  const opts = currentOptions();
+  let matching = 0;
+  for (const e of entries) {
+    const cap = getCaptionForPath(e.path);
+    if (cap && countMatches(cap, target, opts) > 0) matching += 1;
+  }
+
+  if (matching === 0) {
+    els.varyPreview.textContent = `No captions contain "${target}".`;
+    els.varyApplyBtn.disabled = true;
+    return;
+  }
+
+  const planned = pct >= 100 ? matching : Math.max(1, Math.min(matching, Math.round((matching * pct) / 100)));
+  if (alts.length === 0) {
+    els.varyPreview.textContent = `Matches ${matching} caption${matching === 1 ? '' : 's'} (${planned} at ${pct}%) — enter a replacement above.`;
+    els.varyApplyBtn.disabled = true;
+    return;
+  }
+
+  const altNote = alts.length > 1 ? ` across ${alts.length} alternatives` : '';
+  els.varyPreview.textContent = `Matches ${matching} caption${matching === 1 ? '' : 's'} → replaces in ${planned} random (${pct}%)${altNote}.`;
+  els.varyApplyBtn.disabled = false;
+}
+
+function applyVaryReplacement() {
+  const target = els.varyTarget.value;
+  const alts = parseAlternatives(els.varyAlt.value);
+  const pct = Number(els.varyPct.value) || 50;
+  if (!target || !alts.length) return;
+
+  const opts = currentOptions();
+  const plan = planVaryReplacements(entries, getCaptionForPath, {
+    target,
+    alternatives: alts,
+    percent: pct,
+    caseSensitive: opts.caseSensitive,
+    wholeWord: opts.wholeWord,
+  });
+
+  if (plan.updates.length === 0) {
+    els.varyStatus.textContent = 'Nothing to replace.';
+    return;
+  }
+
+  const altPreview = alts.length === 1 ? `"${alts[0]}"` : `${alts.length} alternatives`;
+  const ok = window.confirm(
+    `Replace "${target}" with ${altPreview} in ${plan.updates.length} of ${plan.totalMatching} matching caption(s) (${pct}%)?\n\nThis rewrites the caption .txt sidecars and cannot be undone.`,
+  );
+  if (!ok) return;
+
+  const captions = {};
+  for (const u of plan.updates) {
+    setCaptionForPath(u.path, u.next);
+    captions[u.path] = u.next;
+  }
+  invoke('save_caption_sidecars', { captions }).catch(() => {});
+  syncVisibleCaptionInputsFromState();
+  renderResults();
+  renderMissingCheck();
+  renderVaryPreview();
+  els.varyStatus.textContent = `Replaced "${target}" in ${plan.updates.length} of ${plan.totalMatching} caption(s).`;
+}
+
 // ── Replace ──
 
 function replaceInOne(path) {
@@ -361,12 +560,31 @@ export function initCaptionSearchPanel() {
     status: document.getElementById('cfind-status'),
     header: document.getElementById('cfind-results-header'),
     results: document.getElementById('cfind-results'),
+    checkInput: document.getElementById('ccheck-term'),
+    checkSummary: document.getElementById('ccheck-summary'),
+    checkSelectBtn: document.getElementById('ccheck-select'),
+    checkFlagBtn: document.getElementById('ccheck-flag'),
+    checkClearFlagsBtn: document.getElementById('ccheck-clear-flags'),
+    checkList: document.getElementById('ccheck-list'),
+    varyTarget: document.getElementById('cvary-target'),
+    varyAlt: document.getElementById('cvary-alt'),
+    varyPct: document.getElementById('cvary-pct'),
+    varyPctVal: document.getElementById('cvary-pct-val'),
+    varyPreview: document.getElementById('cvary-preview'),
+    varyApplyBtn: document.getElementById('cvary-apply'),
+    varyStatus: document.getElementById('cvary-status'),
   };
   if (!els.findInput) return;
 
+  const refreshAllCaptionTools = () => {
+    renderResults();
+    renderMissingCheck();
+    renderVaryPreview();
+  };
+
   els.findInput.addEventListener('input', scheduleSearch);
-  els.caseToggle?.addEventListener('change', renderResults);
-  els.wordToggle?.addEventListener('change', renderResults);
+  els.caseToggle?.addEventListener('change', refreshAllCaptionTools);
+  els.wordToggle?.addEventListener('change', refreshAllCaptionTools);
   els.replaceAllBtn?.addEventListener('click', replaceAll);
   els.triggerApplyBtn?.addEventListener('click', insertWord);
   els.triggerInput?.addEventListener('keydown', (e) => {
@@ -382,11 +600,33 @@ export function initCaptionSearchPanel() {
     }
   });
 
-  // Captions edited anywhere (grid, viewer, autocaption, replace) — refresh the
-  // matches so they never go stale. Only bother when a search is active.
-  onCaptionChanged(() => {
-    if (!inserting && els?.findInput.value) scheduleSearch();
+  els.checkInput?.addEventListener('input', scheduleMissingCheck);
+  els.checkInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      renderMissingCheck();
+    }
+  });
+  els.checkSelectBtn?.addEventListener('click', selectMissingImages);
+  els.checkFlagBtn?.addEventListener('click', flagMissingImages);
+  els.checkClearFlagsBtn?.addEventListener('click', () => {
+    const cleared = clearMissingCaptionFlags();
+    els.checkSummary.textContent = cleared > 0 ? `Cleared ${cleared} missing-caption flag(s).` : '';
   });
 
-  renderResults();
+  els.varyTarget?.addEventListener('input', renderVaryPreview);
+  els.varyAlt?.addEventListener('input', renderVaryPreview);
+  els.varyPct?.addEventListener('input', renderVaryPreview);
+  els.varyApplyBtn?.addEventListener('click', applyVaryReplacement);
+
+  // Captions edited anywhere (grid, viewer, autocaption, replace) — refresh the
+  // active views so they never go stale.
+  onCaptionChanged(() => {
+    if (inserting) return;
+    if (els?.findInput.value) scheduleSearch();
+    if (els?.checkInput?.value) scheduleMissingCheck();
+    if (els?.varyTarget?.value) renderVaryPreview();
+  });
+
+  refreshAllCaptionTools();
 }

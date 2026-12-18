@@ -6,19 +6,20 @@ import {
   entries, interactionMode, selectedIndices,
   thumbPaths, thumbDims,
   isEditDatasetActive, editDatasetFolders, editDatasetSuffixes,
+  moveToRoot,
 } from './state.js';
 import { refreshFolder, softRescan } from './folder.js';
 import { refreshCheckGridOverlay, visibleCells } from './grid.js';
 import { renameWithAffixes } from './filenameAffixes.js';
 import { EDIT_DATASET_SLOTS, EDIT_DATASET_SLOT_LABELS } from './editDatasetMatching.js';
 import { renameEditDatasetTriplets } from './editDatasetRename.js';
-import { openUtilitiesLogTab, setUtilitiesLogNotice } from './autocaption.js';
+import { setUtilitiesLogNotice } from './autocaption.js';
 
 let consoleTaskActive = false;
 let cancelAffixTask = null;
 let els = null;
 function ensureTaskLogVisible() {
-  openUtilitiesLogTab();
+  setUtilitiesLogNotice(true);
 }
 
 function logLine(msg) {
@@ -1281,37 +1282,92 @@ function canvasResizeImage(bytes, mime, maxPx) {
   });
 }
 
-async function runResize(root) {
-  if (!requireFolder()) return;
-  const editMode = isEditDatasetActive();
-  let paths;
-  if (editMode) {
-    const tScope = tripletsInScope();
-    if (tScope.kind === 'empty') {
-      logLine('Select at least one triplet (select mode is on).');
-      return;
-    }
-    paths = collectSlotPathsFromTriplets(tScope.triplets);
-  } else {
-    const scope = pathsForBatch();
-    if (scope.kind === 'empty') {
-      logLine('Select at least one image (select mode is on).');
-      return;
-    }
-    paths = scope.kind === 'paths'
-      ? scope.paths
-      : entries.map((e) => e.path);
+async function syncResizeAllSubdirsToggle(root) {
+  const row = root.querySelector('#resize-all-subdirs-row');
+  const cb = root.querySelector('#resize-all-subdirs');
+  const label = root.querySelector('#resize-all-subdirs-label');
+  if (!row || !cb) return;
+  if (!moveToRoot) {
+    row.hidden = true;
+    cb.checked = false;
+    return;
   }
+  const activeRoot = moveToRoot;
+  try {
+    const folders = await invoke('list_move_destinations', { root: activeRoot });
+    if (activeRoot !== moveToRoot) return;
+    if (Array.isArray(folders) && folders.length > 0) {
+      row.hidden = false;
+      if (label) {
+        const rootName = fileNameFromPath(activeRoot.replace(/[/\\]+$/, '')) || activeRoot;
+        label.textContent = `All subfolders in ${rootName} (${folders.length})`;
+      }
+    } else {
+      row.hidden = true;
+      cb.checked = false;
+    }
+  } catch {
+    if (activeRoot !== moveToRoot) return;
+    row.hidden = true;
+    cb.checked = false;
+  }
+}
+
+async function runResize(root) {
   const maxPx = parseInt(root.querySelector('#resize-max-px')?.value, 10);
   if (!Number.isInteger(maxPx) || maxPx < 1) {
     logLine('Max longest side must be an integer ≥ 1.');
     return;
   }
+  const allSubdirs = Boolean(
+    moveToRoot
+    && !root.querySelector('#resize-all-subdirs-row')?.hidden
+    && root.querySelector('#resize-all-subdirs')?.checked,
+  );
+  const editMode = !allSubdirs && isEditDatasetActive();
+  let paths;
+  let subdirCount = 0;
+
+  if (allSubdirs) {
+    try {
+      const res = await invoke('list_images_in_subdirs', { root: moveToRoot });
+      paths = Array.isArray(res?.paths) ? res.paths : [];
+      subdirCount = Number(res?.subdirCount ?? 0);
+    } catch (e) {
+      logLine(`Could not list subfolder images: ${e}`);
+      return;
+    }
+    if (paths.length === 0) {
+      logLine(`No images found in subfolders of ${moveToRoot}.`);
+      return;
+    }
+  } else {
+    if (!requireFolder()) return;
+    if (editMode) {
+      const tScope = tripletsInScope();
+      if (tScope.kind === 'empty') {
+        logLine('Select at least one triplet (select mode is on).');
+        return;
+      }
+      paths = collectSlotPathsFromTriplets(tScope.triplets);
+    } else {
+      const scope = pathsForBatch();
+      if (scope.kind === 'empty') {
+        logLine('Select at least one image (select mode is on).');
+        return;
+      }
+      paths = scope.kind === 'paths'
+        ? scope.paths
+        : entries.map((e) => e.path);
+    }
+  }
   beginTask();
   logLine(
-    editMode
-      ? `Starting resize (max longest side ${maxPx} px, ${paths.length} image(s) across Control 1, Control 2 & Target)…`
-      : `Starting resize (max longest side ${maxPx} px, ${paths.length} file(s))…`,
+    allSubdirs
+      ? `Starting resize (max longest side ${maxPx} px, ${paths.length} image(s) across ${subdirCount} subfolder(s) in ${moveToRoot})…`
+      : editMode
+        ? `Starting resize (max longest side ${maxPx} px, ${paths.length} image(s) across Control 1, Control 2 & Target)…`
+        : `Starting resize (max longest side ${maxPx} px, ${paths.length} file(s))…`,
   );
 
   let resized = 0;
@@ -1521,6 +1577,10 @@ export async function initPanelBatch() {
 
   root.querySelector('#btn-panel-resize')?.addEventListener('click', () => {
     runResize(root).catch((e) => logLine(`runResize: ${e}`));
+  });
+  void syncResizeAllSubdirsToggle(root);
+  window.addEventListener('move-root-changed', () => {
+    void syncResizeAllSubdirsToggle(root);
   });
 
   root.querySelector('#btn-panel-split')?.addEventListener('click', () => {

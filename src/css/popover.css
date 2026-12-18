@@ -66,13 +66,18 @@
 }
 
 .header-tool-popover--captions {
-  width: min(340px, calc(100vw - 24px));
-  max-width: min(340px, calc(100vw - 24px));
+  width: min(364px, calc(100vw - 24px));
+  max-width: min(364px, calc(100vw - 24px));
 }
 
 .header-tool-popover--watermarks {
   width: min(320px, calc(100vw - 24px));
   max-width: min(320px, calc(100vw - 24px));
+}
+
+.header-tool-popover--health {
+  width: min(376px, calc(100vw - 24px));
+  max-width: min(376px, calc(100vw - 24px));
 }
 
 .header-tool-popover .panel-utility-card .panel-check-subheader {
