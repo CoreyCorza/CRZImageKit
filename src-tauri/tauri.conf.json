@@ -35,7 +35,9 @@
       "resources/watermark-detector.exe",
       "resources/watermark.onnx",
       "resources/dataset-health.exe",
-      "resources/dinov2-small.onnx"
+      "resources/dinov2-small.onnx",
+      "resources/lama-inpaint.exe",
+      "resources/lama_fp32.onnx"
     ],
     "icon": [
       "icons/32x32.png",

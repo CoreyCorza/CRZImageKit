@@ -3,6 +3,12 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use tauri::{path::BaseDirectory, AppHandle, Emitter, Manager};
 
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
 static SCANNING: AtomicBool = AtomicBool::new(false);
 static CANCELLED: AtomicBool = AtomicBool::new(false);
 static CHILD_PID: AtomicU32 = AtomicU32::new(0);
@@ -16,6 +22,7 @@ pub fn cancel_watermark_scan() {
         {
             let _ = Command::new("taskkill")
                 .args(["/PID", &pid.to_string(), "/T", "/F"])
+                .creation_flags(CREATE_NO_WINDOW)
                 .output();
         }
         #[cfg(not(windows))]
@@ -59,12 +66,15 @@ fn scan_blocking(app: AppHandle, paths: Vec<String>, threshold: f32) -> Result<(
     if !detector.is_file() || !model.is_file() {
         return Err("Bundled watermark detector or model is missing. Reinstall ImageKit.".into());
     }
-    let mut child = Command::new(&detector)
-        .arg(&model)
+    let mut cmd = Command::new(&detector);
+    cmd.arg(&model)
         .arg(threshold.to_string())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let mut child = cmd
         .spawn()
         .map_err(|e| format!("Start watermark detector: {e}"))?;
     CHILD_PID.store(child.id(), Ordering::SeqCst);

@@ -464,15 +464,21 @@ export function initSidePanelContent() {
             <input id="watermark-threshold" class="panel-input panel-input-num" type="number" min="0.01" max="1" step="0.05" value="0.5" autocomplete="off">
           </div>
           <div class="watermark-actions">
-            <button type="button" id="watermark-scan-btn" class="panel-btn-primary">Scan Watermarks</button>
+            <button type="button" id="watermark-scan-review-btn" class="panel-btn-primary wm-btn-accent">Scan &amp; Review</button>
+            <button type="button" id="watermark-scan-btn" class="panel-btn-primary">Scan Only</button>
+            <button type="button" id="watermark-clean-btn" class="panel-btn-primary" disabled>Review Flagged</button>
             <button type="button" id="watermark-cancel-btn" class="panel-btn-primary" hidden>Cancel</button>
             <button type="button" id="watermark-clear-flags-btn" class="panel-btn-primary">Clear All Flags</button>
           </div>
           <p id="watermark-status" class="panel-field-hint watermark-status" role="status" aria-live="polite"></p>
         </div>
         <div class="panel-utility-card watermark-card">
-          <h3 class="panel-check-subheader">Scan Log</h3>
-          <pre id="watermark-log" class="watermark-log"></pre>
+          <div class="wm-results-head">
+            <h3 class="panel-check-subheader">Detected Watermarks</h3>
+            <span id="watermark-results-count" class="wm-count-pill" hidden>0</span>
+          </div>
+          <div id="watermark-results-grid" class="wm-thumb-grid" hidden></div>
+          <p id="watermark-results-empty" class="panel-field-hint wm-empty">Run a scan to list flagged images here.</p>
         </div>
       </div>
     `;
@@ -538,6 +544,7 @@ export function initSidePanelContent() {
   }
 
   const healthApi = initDatasetHealth({ jumpToPath });
+  const watermarkApi = initWatermarkScan({ jumpToPath });
 
   const headerToolPairs = [
     ['btn-header-check', 'check-popover'],
@@ -554,6 +561,7 @@ export function initSidePanelContent() {
       let buildContent;
       if (popId === 'bookmarks-popover') buildContent = () => renderBookmarkList();
       else if (popId === 'health-popover') buildContent = () => healthApi?.onPopoverOpen?.();
+      else if (popId === 'watermarks-popover') buildContent = () => watermarkApi?.onPopoverOpen?.();
       initPopover(trigger, pop, {
         placement: 'bottom-left',
         delay: 0,
@@ -562,8 +570,6 @@ export function initSidePanelContent() {
       });
     }
   }
-
-  initWatermarkScan();
 
   function fileNameFromPath(p) {
     const s = String(p).replace(/[/\\]+$/, '');

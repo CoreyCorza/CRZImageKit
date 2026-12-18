@@ -1575,6 +1575,25 @@ export async function initPanelBatch() {
     runAffix(root).catch((e) => logLine(`runAffix: ${e}`));
   });
 
+  const RESIZE_MAX_PX_KEY = 'crz-imagekit-resize-max-px';
+  const resizeMaxInput = root.querySelector('#resize-max-px');
+  if (resizeMaxInput) {
+    try {
+      const savedPx = parseInt(localStorage.getItem(RESIZE_MAX_PX_KEY) || '', 10);
+      if (Number.isInteger(savedPx) && savedPx >= 1 && savedPx <= 99999) {
+        resizeMaxInput.value = String(savedPx);
+      }
+    } catch { /* ignore storage errors */ }
+    const persistResizePx = () => {
+      const val = parseInt(resizeMaxInput.value, 10);
+      if (Number.isInteger(val) && val >= 1 && val <= 99999) {
+        try { localStorage.setItem(RESIZE_MAX_PX_KEY, String(val)); } catch { /* ignore */ }
+      }
+    };
+    resizeMaxInput.addEventListener('input', persistResizePx);
+    resizeMaxInput.addEventListener('change', persistResizePx);
+  }
+
   root.querySelector('#btn-panel-resize')?.addEventListener('click', () => {
     runResize(root).catch((e) => logLine(`runResize: ${e}`));
   });

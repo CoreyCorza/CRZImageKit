@@ -18,10 +18,26 @@ def prepare(image):
     scaled_height = round(height * scale)
     resized = image.resize((scaled_width, scaled_height), Image.Resampling.BILINEAR)
     canvas = Image.new("RGB", (INPUT_SIZE, INPUT_SIZE), (114, 114, 114))
-    canvas.paste(resized, ((INPUT_SIZE - scaled_width) // 2,
-                           (INPUT_SIZE - scaled_height) // 2))
+    pad_x = (INPUT_SIZE - scaled_width) // 2
+    pad_y = (INPUT_SIZE - scaled_height) // 2
+    canvas.paste(resized, (pad_x, pad_y))
     pixels = np.asarray(canvas, dtype=np.float32) / 255.0
-    return np.ascontiguousarray(pixels.transpose(2, 0, 1)[None])
+    return np.ascontiguousarray(pixels.transpose(2, 0, 1)[None]), (width, height, scale, pad_x, pad_y)
+
+
+def extract_boxes(detections, threshold, meta):
+    width, height, scale, pad_x, pad_y = meta
+    boxes = []
+    for row in detections:
+        if float(row[4]) < threshold:
+            continue
+        x1 = max(0, min(width, int(round((float(row[0]) - pad_x) / scale))))
+        y1 = max(0, min(height, int(round((float(row[1]) - pad_y) / scale))))
+        x2 = max(0, min(width, int(round((float(row[2]) - pad_x) / scale))))
+        y2 = max(0, min(height, int(round((float(row[3]) - pad_y) / scale))))
+        if x2 > x1 + 1 and y2 > y1 + 1:
+            boxes.append([x1, y1, x2, y2])
+    return boxes
 
 
 def main():
@@ -43,7 +59,7 @@ def main():
         try:
             with Image.open(path) as source:
                 image = ImageOps.exif_transpose(source).convert("RGB")
-                tensor = prepare(image)
+                tensor, meta = prepare(image)
             try:
                 detections = session.run(None, {input_name: tensor})[0][0]
             except Exception:
@@ -52,11 +68,18 @@ def main():
                 session = ort.InferenceSession(sys.argv[1], options,
                                                providers=["CPUExecutionProvider"])
                 detections = session.run(None, {input_name: tensor})[0][0]
-            count = int(np.count_nonzero(detections[:, 4] >= threshold))
+            boxes = extract_boxes(detections, threshold, meta)
+            count = len(boxes)
             backend = ("GPU" if "DmlExecutionProvider" in session.get_providers()
                        else "CPU")
-            print(json.dumps({"path": path, "count": count,
-                              "backend": backend}), flush=True)
+            print(json.dumps({
+                "path": path,
+                "count": count,
+                "boxes": boxes,
+                "width": meta[0],
+                "height": meta[1],
+                "backend": backend,
+            }), flush=True)
         except Exception as exc:
             print(json.dumps({"path": path, "error": str(exc)}), flush=True)
 

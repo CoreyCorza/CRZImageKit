@@ -52,6 +52,7 @@
 }
 
 .cfind-result-row {
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -190,14 +191,17 @@
 }
 
 .cfind-missing-item {
+  flex: 0 0 auto;
+  display: block;
   width: 100%;
-  padding: 4px 7px;
+  padding: 5px 8px;
   border: none;
   border-radius: 5px;
   background: var(--widget1);
   color: var(--text-dim);
   font-family: inherit;
   font-size: var(--text-size-small);
+  line-height: 1.35;
   text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;

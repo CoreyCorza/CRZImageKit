@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import '../css/captionSearch.css';
 import {
   entries, gridContainer, CELL_GAP, selectedIndices, currentFolder, currentScanId,
   applySavedCaptionBatch, finishSavedCaptionBatches,

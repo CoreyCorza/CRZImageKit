@@ -13,6 +13,7 @@ import {
 } from './grid.js';
 import { EDIT_DATASET_SLOT_SHORT } from './editDatasetMatching.js';
 import { runDeleteForPaths, runDeleteForTriplets } from './contextMenu.js';
+import { getDetectedWatermarkBoxes, markWatermarkCleaned } from './watermarkScan.js';
 
 let root;
 let img;
@@ -27,6 +28,47 @@ let abSwapPrimaryEl;
 let abSwapSecondaryEl;
 let transformBar = null;
 let transformBusy = false;
+let healToggleBtn = null;
+let healSizeWrap = null;
+let healSizeSlider = null;
+let healSizeVal = null;
+let healAutoCleanBtn = null;
+let healUndoBtn = null;
+let healSaveBtn = null;
+let healStatusEl = null;
+let healStatusTextEl = null;
+let healSpinnerEl = null;
+let healBusyPillEl = null;
+let healBusyPillTextEl = null;
+
+// ── Heal brush (Big-LaMa inpaint) state ──
+const HEAL_SIZE_KEY = 'crz-imagekit-heal-brush-size';
+let healMode = false;
+let healBusy = false;
+let healBrushSize = 36;
+try {
+  const savedSize = Number(localStorage.getItem(HEAL_SIZE_KEY));
+  if (Number.isFinite(savedSize) && savedSize >= 10 && savedSize <= 120) healBrushSize = savedSize;
+} catch { /* ignore */ }
+let healLayer = null;
+let healCanvas = null;
+let healCtx = null;
+let healMaskCanvas = null;
+let healMaskCtx = null;
+let healBoxesLayer = null;
+let healCursorEl = null;
+let healDrawing = false;
+let healResizing = false;
+let healResizeOrigin = null;
+let healSuppressContextUntil = 0;
+let healLastPt = null;
+let healHasInk = false;
+let healUndoCount = 0;
+let healDraftPath = null;
+let healDraftWasAutoCleaned = false;
+let healStatusTimer = null;
+let hoverCleanBoxes = false;
+let boundContextMenu = null;
 let c2Pane;
 let c2Stage;
 let c2Img;
@@ -227,19 +269,538 @@ function syncAbSwapButton() {
 
 function syncTransformBar() {
   if (!transformBar) return;
-  const show = isOpen() && !isEditDatasetActive() && !isTripletEntry() && Boolean(entries[currentIndex]?.path);
+  const entry = entries[currentIndex];
+  const show = isOpen() && !isEditDatasetActive() && !isTripletEntry() && Boolean(entry?.path);
   transformBar.hidden = !show;
-  transformBar.classList.toggle('is-busy', transformBusy);
+  const busy = transformBusy || healBusy;
+  transformBar.classList.toggle('is-busy', busy);
   for (const btn of transformBar.querySelectorAll('button')) {
-    btn.disabled = transformBusy;
+    btn.disabled = busy;
+  }
+  if (healToggleBtn) {
+    healToggleBtn.setAttribute('aria-pressed', healMode ? 'true' : 'false');
+  }
+  if (healSizeWrap) {
+    healSizeWrap.hidden = !healMode;
+  }
+  if (healSizeSlider) {
+    healSizeSlider.value = String(healBrushSize);
+    healSizeSlider.disabled = busy;
+  }
+  if (healSizeVal) {
+    healSizeVal.textContent = String(healBrushSize);
+  }
+  if (healAutoCleanBtn) {
+    const wm = show && entry?.path && !healDraftWasAutoCleaned ? getDetectedWatermarkBoxes(entry.path) : null;
+    const count = wm?.boxes?.length || 0;
+    healAutoCleanBtn.hidden = count === 0;
+    const span = healAutoCleanBtn.querySelector('span');
+    if (span) span.textContent = count > 1 ? `Clean (${count})` : 'Clean';
+  }
+  if (healUndoBtn) {
+    healUndoBtn.hidden = healUndoCount <= 0;
+  }
+  if (healSaveBtn) {
+    healSaveBtn.hidden = healUndoCount <= 0 || !healDraftPath;
+  }
+  renderDetectedWatermarkBoxes();
+}
+
+function setHealStatus(text, autoClearMs = 0, { loading = false } = {}) {
+  if (healStatusTimer) {
+    clearTimeout(healStatusTimer);
+    healStatusTimer = null;
+  }
+  if (healStatusEl) {
+    if (healStatusTextEl) healStatusTextEl.textContent = text || '';
+    else healStatusEl.textContent = text || '';
+    healStatusEl.hidden = !text;
+  }
+  if (healSpinnerEl) {
+    healSpinnerEl.hidden = !loading;
+  }
+  if (healBusyPillEl) {
+    healBusyPillEl.hidden = !loading;
+    if (healBusyPillTextEl && loading) {
+      healBusyPillTextEl.textContent = text || 'Processing…';
+    }
+  }
+  if (text && autoClearMs > 0) {
+    healStatusTimer = setTimeout(() => {
+      healStatusTimer = null;
+      if (healStatusEl && !healBusy) {
+        if (healStatusTextEl) healStatusTextEl.textContent = '';
+        else healStatusEl.textContent = '';
+        healStatusEl.hidden = true;
+      }
+      if (healSpinnerEl) healSpinnerEl.hidden = true;
+      if (healBusyPillEl) healBusyPillEl.hidden = true;
+    }, autoClearMs);
   }
 }
 
+async function refreshHealUndoCount() {
+  const entry = entries[currentIndex];
+  if (!isOpen() || isTripletEntry() || !entry?.path) {
+    healUndoCount = 0;
+    healDraftPath = null;
+    healDraftWasAutoCleaned = false;
+    syncTransformBar();
+    return;
+  }
+  try {
+    const state = await invoke('get_inpaint_draft_state', { path: entry.path });
+    if (entries[currentIndex]?.path === entry.path) {
+      healUndoCount = Number(state?.undo_count || 0);
+      healDraftPath = typeof state?.draft_path === 'string' ? state.draft_path : null;
+      if (healUndoCount === 0) healDraftWasAutoCleaned = false;
+      syncTransformBar();
+    }
+  } catch {
+    healUndoCount = 0;
+    healDraftPath = null;
+    healDraftWasAutoCleaned = false;
+    syncTransformBar();
+  }
+}
+
+function renderDetectedWatermarkBoxes() {
+  if (healBoxesLayer) {
+    healBoxesLayer.remove();
+    healBoxesLayer = null;
+  }
+  if (!isOpen() || isTripletEntry() || healDraftWasAutoCleaned || healUndoCount > 0 || (!healMode && !hoverCleanBoxes)) return;
+  const entry = entries[currentIndex];
+  const wm = entry?.path ? getDetectedWatermarkBoxes(entry.path) : null;
+  if (!wm?.boxes?.length) return;
+  const rect = img.getBoundingClientRect();
+  const natW = img.naturalWidth || wm.width;
+  const natH = img.naturalHeight || wm.height;
+  if (!rect.width || !rect.height || !natW || !natH) return;
+
+  healBoxesLayer = document.createElement('div');
+  healBoxesLayer.className = 'viewer-heal-boxes';
+  healBoxesLayer.style.left = `${rect.left}px`;
+  healBoxesLayer.style.top = `${rect.top}px`;
+  healBoxesLayer.style.width = `${rect.width}px`;
+  healBoxesLayer.style.height = `${rect.height}px`;
+
+  const sx = rect.width / natW;
+  const sy = rect.height / natH;
+  for (const b of wm.boxes) {
+    const el = document.createElement('div');
+    el.className = 'viewer-heal-box';
+    el.style.left = `${b[0] * sx}px`;
+    el.style.top = `${b[1] * sy}px`;
+    el.style.width = `${Math.max(4, (b[2] - b[0]) * sx)}px`;
+    el.style.height = `${Math.max(4, (b[3] - b[1]) * sy)}px`;
+    healBoxesLayer.appendChild(el);
+  }
+  root.appendChild(healBoxesLayer);
+}
+
+function setHealBrushSize(size) {
+  const clamped = Math.max(10, Math.min(120, Math.round(size)));
+  healBrushSize = clamped;
+  try { localStorage.setItem(HEAL_SIZE_KEY, String(clamped)); } catch { /* ignore */ }
+  if (healSizeSlider) healSizeSlider.value = String(clamped);
+  if (healSizeVal) healSizeVal.textContent = String(clamped);
+  if (healCursorEl) {
+    healCursorEl.style.width = `${clamped}px`;
+    healCursorEl.style.height = `${clamped}px`;
+  }
+}
+
+function layoutHealLayer() {
+  if (!healMode || !healLayer || !healCanvas) return;
+  const rect = img.getBoundingClientRect();
+  if (!rect.width || !rect.height || !img.naturalWidth || !img.naturalHeight) return;
+  healLayer.style.left = `${rect.left}px`;
+  healLayer.style.top = `${rect.top}px`;
+  healLayer.style.width = `${rect.width}px`;
+  healLayer.style.height = `${rect.height}px`;
+  const dpr = window.devicePixelRatio || 1;
+  const cw = Math.max(1, Math.round(rect.width * dpr));
+  const ch = Math.max(1, Math.round(rect.height * dpr));
+  if (healCanvas.width !== cw || healCanvas.height !== ch) {
+    healCanvas.width = cw;
+    healCanvas.height = ch;
+    healCtx = healCanvas.getContext('2d');
+    if (healCtx) healCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  if (!healMaskCanvas || healMaskCanvas.width !== img.naturalWidth || healMaskCanvas.height !== img.naturalHeight) {
+    healMaskCanvas = document.createElement('canvas');
+    healMaskCanvas.width = img.naturalWidth;
+    healMaskCanvas.height = img.naturalHeight;
+    healMaskCtx = healMaskCanvas.getContext('2d');
+  }
+  renderDetectedWatermarkBoxes();
+}
+
+function clearHealCanvases() {
+  healHasInk = false;
+  if (healCtx && healCanvas) {
+    healCtx.save();
+    healCtx.setTransform(1, 0, 0, 1, 0, 0);
+    healCtx.clearRect(0, 0, healCanvas.width, healCanvas.height);
+    healCtx.restore();
+  }
+  if (healMaskCtx && healMaskCanvas) {
+    healMaskCtx.clearRect(0, 0, healMaskCanvas.width, healMaskCanvas.height);
+  }
+}
+
+function drawHealSegment(fromPt, toPt) {
+  if (!healCtx || !healMaskCtx || !healLayer) return;
+  const rect = healLayer.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const scaleX = healMaskCanvas.width / rect.width;
+  const scaleY = healMaskCanvas.height / rect.height;
+
+  healCtx.save();
+  healCtx.lineCap = 'round';
+  healCtx.lineJoin = 'round';
+  healCtx.strokeStyle = '#e64a4a';
+  healCtx.fillStyle = '#e64a4a';
+  healCtx.lineWidth = healBrushSize;
+  if (fromPt.x === toPt.x && fromPt.y === toPt.y) {
+    healCtx.beginPath();
+    healCtx.arc(toPt.x, toPt.y, healBrushSize / 2, 0, Math.PI * 2);
+    healCtx.fill();
+  } else {
+    healCtx.beginPath();
+    healCtx.moveTo(fromPt.x, fromPt.y);
+    healCtx.lineTo(toPt.x, toPt.y);
+    healCtx.stroke();
+  }
+  healCtx.restore();
+
+  const mLineW = healBrushSize * ((scaleX + scaleY) * 0.5);
+  healMaskCtx.save();
+  healMaskCtx.lineCap = 'round';
+  healMaskCtx.lineJoin = 'round';
+  healMaskCtx.strokeStyle = '#ffffff';
+  healMaskCtx.fillStyle = '#ffffff';
+  healMaskCtx.lineWidth = mLineW;
+  if (fromPt.x === toPt.x && fromPt.y === toPt.y) {
+    healMaskCtx.beginPath();
+    healMaskCtx.arc(toPt.x * scaleX, toPt.y * scaleY, mLineW / 2, 0, Math.PI * 2);
+    healMaskCtx.fill();
+  } else {
+    healMaskCtx.beginPath();
+    healMaskCtx.moveTo(fromPt.x * scaleX, fromPt.y * scaleY);
+    healMaskCtx.lineTo(toPt.x * scaleX, toPt.y * scaleY);
+    healMaskCtx.stroke();
+  }
+  healMaskCtx.restore();
+  healHasInk = true;
+}
+
+function waitForImageReload(url) {
+  return new Promise((resolve) => {
+    const onDone = () => {
+      img.removeEventListener('load', onDone);
+      img.removeEventListener('error', onDone);
+      resolve();
+    };
+    img.addEventListener('load', onDone, { once: true });
+    img.addEventListener('error', onDone, { once: true });
+    img.src = url;
+  });
+}
+
+async function runViewerInpaint({ boxes = null, maskPngB64 = null, isAutoClean = false } = {}) {
+  if (healBusy || transformBusy || !isOpen() || isTripletEntry()) return;
+  const entry = entries[currentIndex];
+  if (!entry?.path) return;
+  const path = entry.path;
+
+  healBusy = true;
+  if (healLayer) healLayer.classList.add('is-busy');
+  if (healCursorEl) healCursorEl.hidden = true;
+  setHealStatus(isAutoClean ? 'Cleaning watermarks…' : 'Healing…', 0, { loading: true });
+  syncTransformBar();
+
+  try {
+    const resp = await invoke('inpaint_image', {
+      path,
+      boxes,
+      maskPngB64,
+    });
+    if (resp?.changed && resp?.draft_path) {
+      healDraftPath = String(resp.draft_path);
+      healUndoCount = Number(resp.undo_count || healUndoCount + 1);
+      if (isAutoClean) healDraftWasAutoCleaned = true;
+      if (isOpen() && entries[currentIndex]?.path === path) {
+        await waitForImageReload(convertFileSrc(healDraftPath));
+      }
+      clearHealCanvases();
+      const ms = resp.elapsed_ms ? `${Math.round(resp.elapsed_ms)}ms` : '';
+      const bk = resp.backend ? ` · ${resp.backend}` : '';
+      setHealStatus(`Unsaved${ms ? ` (${ms}${bk})` : ''}`);
+    } else {
+      clearHealCanvases();
+      if (healUndoCount === 0) setHealStatus('', 0);
+    }
+  } catch (err) {
+    clearHealCanvases();
+    console.error('inpaint_image failed:', err);
+    setHealStatus('Heal failed', 2500);
+  } finally {
+    healBusy = false;
+    if (healLayer) healLayer.classList.remove('is-busy');
+    syncTransformBar();
+  }
+}
+
+async function runViewerUndoHeal() {
+  if (healBusy || transformBusy || !isOpen() || isTripletEntry()) return;
+  const entry = entries[currentIndex];
+  if (!entry?.path || healUndoCount <= 0) return;
+  const path = entry.path;
+
+  healBusy = true;
+  setHealStatus('Undoing…', 0, { loading: true });
+  syncTransformBar();
+  try {
+    const resp = await invoke('undo_inpaint', { path });
+    healUndoCount = Number(resp?.undo_count || 0);
+    healDraftPath = typeof resp?.draft_path === 'string' ? resp.draft_path : null;
+    if (healUndoCount === 0) healDraftWasAutoCleaned = false;
+    if (isOpen() && entries[currentIndex]?.path === path) {
+      const nextUrl = healDraftPath ? convertFileSrc(healDraftPath) : viewerSrc(path);
+      await waitForImageReload(nextUrl);
+    }
+    setHealStatus(healUndoCount > 0 ? 'Unsaved' : 'Reverted', healUndoCount > 0 ? 0 : 1200);
+  } catch (err) {
+    console.error('undo_inpaint failed:', err);
+    setHealStatus('Undo failed', 2000);
+  } finally {
+    healBusy = false;
+    syncTransformBar();
+  }
+}
+
+async function runViewerSaveHeal() {
+  if (healBusy || transformBusy || !isOpen() || isTripletEntry()) return;
+  const entry = entries[currentIndex];
+  if (!entry?.path || !healDraftPath || healUndoCount <= 0) return;
+  const path = entry.path;
+  const idx = currentIndex;
+  const wasAuto = healDraftWasAutoCleaned;
+
+  healBusy = true;
+  setHealStatus('Saving…', 0, { loading: true });
+  syncTransformBar();
+  try {
+    const saved = await invoke('save_inpaint_draft', { path });
+    if (saved) {
+      healUndoCount = 0;
+      healDraftPath = null;
+      healDraftWasAutoCleaned = false;
+      editedVersions.set(path, Date.now());
+      if (wasAuto) markWatermarkCleaned(path);
+      if (isOpen() && entries[currentIndex]?.path === path) {
+        await waitForImageReload(viewerSrc(path));
+      }
+      setHealStatus('Saved', 1600);
+      try {
+        await invoke('rethumb', {
+          scanId: currentScanId,
+          items: [{ index: idx, path }],
+          highRes: highResThumbs,
+        });
+      } catch { /* best-effort thumbnail refresh */ }
+    }
+  } catch (err) {
+    console.error('save_inpaint_draft failed:', err);
+    setHealStatus('Save failed', 2500);
+  } finally {
+    healBusy = false;
+    syncTransformBar();
+  }
+}
+
+function beginHealResize(e, captureTarget) {
+  e.preventDefault();
+  e.stopPropagation();
+  healResizing = true;
+  healSuppressContextUntil = Date.now() + 500;
+  healResizeOrigin = {
+    x: e.clientX,
+    y: e.clientY,
+    size: healBrushSize,
+  };
+  try { captureTarget?.setPointerCapture(e.pointerId); } catch { /* best-effort */ }
+  if (healCursorEl) {
+    healCursorEl.hidden = false;
+    healCursorEl.style.left = `${e.clientX}px`;
+    healCursorEl.style.top = `${e.clientY}px`;
+    healCursorEl.style.width = `${healBrushSize}px`;
+    healCursorEl.style.height = `${healBrushSize}px`;
+  }
+  window.addEventListener('pointermove', onHealWindowResizeMove, true);
+  window.addEventListener('pointerup', onHealWindowResizeUp, true);
+  window.addEventListener('pointercancel', onHealWindowResizeUp, true);
+}
+
+function onHealWindowResizeMove(e) {
+  if (!healResizing || !healResizeOrigin) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const dx = e.clientX - healResizeOrigin.x;
+  setHealBrushSize(healResizeOrigin.size + dx * 0.6);
+  if (healCursorEl) {
+    healCursorEl.hidden = false;
+    healCursorEl.style.left = `${healResizeOrigin.x}px`;
+    healCursorEl.style.top = `${healResizeOrigin.y}px`;
+    healCursorEl.style.width = `${healBrushSize}px`;
+    healCursorEl.style.height = `${healBrushSize}px`;
+  }
+}
+
+function onHealWindowResizeUp(e) {
+  if (!healResizing) return;
+  e.preventDefault();
+  e.stopPropagation();
+  healResizing = false;
+  healResizeOrigin = null;
+  healSuppressContextUntil = Date.now() + 400;
+  window.removeEventListener('pointermove', onHealWindowResizeMove, true);
+  window.removeEventListener('pointerup', onHealWindowResizeUp, true);
+  window.removeEventListener('pointercancel', onHealWindowResizeUp, true);
+  if (healCursorEl && !healBusy) {
+    healCursorEl.style.left = `${e.clientX}px`;
+    healCursorEl.style.top = `${e.clientY}px`;
+  }
+}
+
+function onHealPointerDown(e) {
+  if (healBusy || !healLayer) return;
+  if (e.button === 2 && e.altKey) {
+    beginHealResize(e, healLayer);
+    return;
+  }
+  if (e.button !== 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  layoutHealLayer();
+  const rect = healLayer.getBoundingClientRect();
+  const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  healDrawing = true;
+  healLastPt = pt;
+  try { healLayer.setPointerCapture(e.pointerId); } catch { /* best-effort */ }
+  drawHealSegment(pt, pt);
+}
+
+function onHealPointerMove(e) {
+  if (!healLayer || healResizing) return;
+  if (healCursorEl && !healBusy) {
+    healCursorEl.hidden = false;
+    healCursorEl.style.left = `${e.clientX}px`;
+    healCursorEl.style.top = `${e.clientY}px`;
+    healCursorEl.style.width = `${healBrushSize}px`;
+    healCursorEl.style.height = `${healBrushSize}px`;
+  }
+  if (!healDrawing) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const rect = healLayer.getBoundingClientRect();
+  const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  drawHealSegment(healLastPt || pt, pt);
+  healLastPt = pt;
+}
+
+function onHealPointerUp(e) {
+  if (healResizing || !healDrawing) return;
+  e.preventDefault();
+  e.stopPropagation();
+  healDrawing = false;
+  healLastPt = null;
+  if (!healHasInk || !healMaskCanvas) {
+    clearHealCanvases();
+    return;
+  }
+  const dataUrl = healMaskCanvas.toDataURL('image/png');
+  const b64 = dataUrl.split(',')[1] || '';
+  if (!b64) {
+    clearHealCanvases();
+    return;
+  }
+  void runViewerInpaint({ maskPngB64: b64, isAutoClean: false });
+}
+
+function onHealPointerLeave() {
+  if (!healResizing && healCursorEl) healCursorEl.hidden = true;
+}
+
+function enterHealMode() {
+  if (!isOpen() || isEditDatasetActive() || isTripletEntry() || healMode) return;
+  if (cropMode) exitCrop();
+  const rect = img.getBoundingClientRect();
+  if (!img.naturalWidth || !rect.width || !rect.height) return;
+  healMode = true;
+
+  healLayer = document.createElement('div');
+  healLayer.className = 'viewer-heal-layer';
+  healCanvas = document.createElement('canvas');
+  healCanvas.className = 'viewer-heal-canvas';
+  healLayer.appendChild(healCanvas);
+  root.appendChild(healLayer);
+
+  healCursorEl = document.createElement('div');
+  healCursorEl.className = 'viewer-heal-cursor';
+  healCursorEl.hidden = true;
+  root.appendChild(healCursorEl);
+
+  healLayer.addEventListener('pointerdown', onHealPointerDown);
+  healLayer.addEventListener('pointermove', onHealPointerMove);
+  healLayer.addEventListener('pointerup', onHealPointerUp);
+  healLayer.addEventListener('pointercancel', onHealPointerUp);
+  healLayer.addEventListener('pointerleave', onHealPointerLeave);
+  healLayer.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  healLayer.addEventListener('click', (e) => e.stopPropagation());
+  window.addEventListener('resize', layoutHealLayer);
+
+  layoutHealLayer();
+  syncTransformBar();
+}
+
+function exitHealMode() {
+  if (!healMode) return;
+  healMode = false;
+  healDrawing = false;
+  healResizing = false;
+  healResizeOrigin = null;
+  healLastPt = null;
+  healHasInk = false;
+  window.removeEventListener('resize', layoutHealLayer);
+  window.removeEventListener('pointermove', onHealWindowResizeMove, true);
+  window.removeEventListener('pointerup', onHealWindowResizeUp, true);
+  window.removeEventListener('pointercancel', onHealWindowResizeUp, true);
+  if (healLayer) { healLayer.remove(); healLayer = null; }
+  if (healCursorEl) { healCursorEl.remove(); healCursorEl = null; }
+  healCanvas = null;
+  healCtx = null;
+  healMaskCanvas = null;
+  healMaskCtx = null;
+  syncTransformBar();
+}
+
+function toggleHealMode() {
+  if (healMode) exitHealMode();
+  else enterHealMode();
+}
+
 async function applyViewerTransform(op) {
-  if (transformBusy || !isOpen() || isEditDatasetActive() || isTripletEntry()) return;
+  if (transformBusy || healBusy || !isOpen() || isEditDatasetActive() || isTripletEntry()) return;
   const entry = entries[currentIndex];
   if (!entry?.path) return;
   if (cropMode) exitCrop();
+  if (healMode) exitHealMode();
 
   const path = entry.path;
   const idx = currentIndex;
@@ -453,10 +1014,20 @@ function showImage(index) {
   const entry = entries[index];
   if (!entry || (!entry.path && !entry.isTriplet)) return;
   flushCaption(); // save edits for the image we're leaving
+  const prevPath = entries[currentIndex]?.path;
+  if (prevPath && healUndoCount > 0) {
+    invoke('discard_inpaint_draft', { path: prevPath }).catch(() => {});
+  }
+  healUndoCount = 0;
+  healDraftPath = null;
+  healDraftWasAutoCleaned = false;
   currentIndex = index;
+  clearHealCanvases();
+  setHealStatus('');
   renderViewerEntry(entry);
   loadCaptionForCurrent();
   updateCounter();
+  void refreshHealUndoCount();
   syncTransformBar();
   scrollGridToIndex(index);
 }
@@ -500,9 +1071,21 @@ async function deleteCurrentImage() {
     return;
   }
   if (!entry.path) return;
+  const targetPath = entry.path;
+  if (healCursorEl) healCursorEl.hidden = true;
   // Reuse the shared confirm-modal + delete flow, then advance the viewer.
-  await runDeleteForPaths([entry.path]);
-  viewerAdvanceAfterDelete();
+  await runDeleteForPaths([targetPath]);
+  const stillPresent = entries.some((e) => e.path === targetPath);
+  if (!stillPresent) {
+    invoke('discard_inpaint_draft', { path: targetPath }).catch(() => {});
+    healUndoCount = 0;
+    healDraftPath = null;
+    healDraftWasAutoCleaned = false;
+    viewerAdvanceAfterDelete();
+  } else {
+    captionEditPath = savedCaptionPath;
+    if (isOpen()) root.focus({ preventScroll: true });
+  }
 }
 
 function navigate(delta) {
@@ -552,6 +1135,15 @@ function closeImageViewer() {
   if (!isOpen()) return;
   flushCaption(); // don't lose an unsaved edit on close
   if (cropMode) exitCrop();
+  if (healMode) exitHealMode();
+  hoverCleanBoxes = false;
+  if (healBoxesLayer) { healBoxesLayer.remove(); healBoxesLayer = null; }
+  setHealStatus('');
+  healUndoCount = 0;
+  healDraftPath = null;
+  healDraftWasAutoCleaned = false;
+  invoke('discard_inpaint_draft', { path: null }).catch(() => {});
+  invoke('stop_lama_inpaint').catch(() => {});
   resetRevealState();
   const flashIdx = currentIndex;
   root.setAttribute('hidden', '');
@@ -599,6 +1191,10 @@ function closeImageViewer() {
     root.removeEventListener('wheel', boundWheel);
     boundWheel = null;
   }
+  if (boundContextMenu) {
+    window.removeEventListener('contextmenu', boundContextMenu, true);
+    boundContextMenu = null;
+  }
   if (flashIdx >= 0) flashCell(flashIdx);
   window.dispatchEvent(new CustomEvent('image-viewer-closed'));
 }
@@ -615,6 +1211,7 @@ function openImageViewer(index) {
   root.removeAttribute('hidden');
   root.setAttribute('aria-hidden', 'false');
   syncAbSwapButton();
+  void refreshHealUndoCount();
   syncTransformBar();
   document.body.style.overflow = 'hidden';
   if (counterEl) counterEl.hidden = false;
@@ -641,12 +1238,34 @@ function openImageViewer(index) {
     if (e.key === 'Escape') {
       e.preventDefault();
       if (cropMode) exitCrop();
+      else if (healMode) exitHealMode();
       else closeImageViewer();
-    } else if ((e.key === 'x' || e.key === 'X') && !cropMode) {
+    } else if ((e.key === 's' || e.key === 'S') && (e.ctrlKey || e.metaKey) && !cropMode) {
+      if (!isTripletEntry() && healUndoCount > 0 && healDraftPath) {
+        e.preventDefault();
+        void runViewerSaveHeal();
+      }
+    } else if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey) && !cropMode) {
+      if (!isTripletEntry() && healUndoCount > 0) {
+        e.preventDefault();
+        void runViewerUndoHeal();
+      }
+    } else if ((e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey) {
+      if (isTripletEntry() || isEditDatasetActive()) return;
+      e.preventDefault();
+      toggleHealMode();
+    } else if (healMode && e.key === '[') {
+      e.preventDefault();
+      setHealBrushSize(healBrushSize - 6);
+    } else if (healMode && e.key === ']') {
+      e.preventDefault();
+      setHealBrushSize(healBrushSize + 6);
+    } else if ((e.key === 'x' || e.key === 'X') && !cropMode && !healBusy) {
       e.preventDefault();
       deleteCurrentImage();
     } else if (e.key === 'c' || e.key === 'C') {
       if (isTripletEntry()) return;
+      if (healMode) exitHealMode();
       e.preventDefault();
       toggleCrop();
     } else if (e.key === ' ' && cropMode) {
@@ -678,12 +1297,26 @@ function openImageViewer(index) {
     // Let the caption box scroll its own content instead of flipping images.
     if (captionPanel && captionPanel.contains(e.target)) return;
     e.preventDefault();
+    if (healMode && (e.ctrlKey || e.metaKey)) {
+      setHealBrushSize(healBrushSize + (e.deltaY < 0 ? 6 : -6));
+      return;
+    }
+    if (healBusy) return;
     // Scrolling while cropping cancels the crop, then navigates as usual.
     if (cropMode) exitCrop();
     if (e.deltaY < 0) navigate(-1);
     else if (e.deltaY > 0) navigate(1);
   };
   root.addEventListener('wheel', boundWheel, { passive: false });
+
+  boundContextMenu = (e) => {
+    if (healMode || healResizing || Date.now() < healSuppressContextUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+  window.addEventListener('contextmenu', boundContextMenu, true);
+
   window.dispatchEvent(new CustomEvent('image-viewer-opened'));
   // A pinned phrase palette opens a nonmodal dialog and otherwise leaves its
   // first button focused, intercepting preview shortcuts such as C.
@@ -886,6 +1519,8 @@ export function initImageViewer() {
 
   img.addEventListener('load', () => {
     if (isOpen() && isTripletEntry()) syncTripletDimsUI();
+    if (isOpen() && healMode) layoutHealLayer();
+    else if (isOpen() && hoverCleanBoxes) renderDetectedWatermarkBoxes();
   });
   c1Img?.addEventListener('load', () => {
     if (isOpen() && isTripletEntry()) syncTripletDimsUI();
@@ -899,6 +1534,27 @@ export function initImageViewer() {
   captionStatusEl = document.getElementById('image-viewer-caption-status');
 
   transformBar = document.getElementById('image-viewer-transform-bar');
+  healToggleBtn = document.getElementById('viewer-heal-toggle');
+  healSizeWrap = document.getElementById('viewer-heal-size-wrap');
+  healSizeSlider = document.getElementById('viewer-heal-size');
+  healSizeVal = document.getElementById('viewer-heal-size-val');
+  healAutoCleanBtn = document.getElementById('viewer-heal-autoclean');
+  healUndoBtn = document.getElementById('viewer-heal-undo');
+  healSaveBtn = document.getElementById('viewer-heal-save');
+  healStatusEl = document.getElementById('viewer-heal-status');
+  healStatusTextEl = document.getElementById('viewer-heal-status-text');
+  healSpinnerEl = document.getElementById('viewer-heal-spinner');
+
+  healBusyPillEl = document.createElement('div');
+  healBusyPillEl.className = 'viewer-heal-busy-pill';
+  healBusyPillEl.hidden = true;
+  const pillSpin = document.createElement('span');
+  pillSpin.className = 'viewer-heal-spinner';
+  pillSpin.setAttribute('aria-hidden', 'true');
+  healBusyPillTextEl = document.createElement('span');
+  healBusyPillEl.append(pillSpin, healBusyPillTextEl);
+  root.appendChild(healBusyPillEl);
+
   if (transformBar) {
     transformBar.addEventListener('pointerdown', (e) => e.stopPropagation());
     transformBar.addEventListener('click', (e) => {
@@ -909,6 +1565,66 @@ export function initImageViewer() {
       root.focus({ preventScroll: true });
     });
   }
+
+  healToggleBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleHealMode();
+    root.focus({ preventScroll: true });
+  });
+
+  healSizeSlider?.addEventListener('input', () => {
+    setHealBrushSize(Number(healSizeSlider.value));
+  });
+
+  healAutoCleanBtn?.addEventListener('mouseenter', () => {
+    hoverCleanBoxes = true;
+    renderDetectedWatermarkBoxes();
+  });
+  healAutoCleanBtn?.addEventListener('mouseleave', () => {
+    hoverCleanBoxes = false;
+    renderDetectedWatermarkBoxes();
+  });
+  healAutoCleanBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const entry = entries[currentIndex];
+    const wm = entry?.path ? getDetectedWatermarkBoxes(entry.path) : null;
+    if (!wm?.boxes?.length) return;
+    hoverCleanBoxes = false;
+    void runViewerInpaint({ boxes: wm.boxes, isAutoClean: true });
+    root.focus({ preventScroll: true });
+  });
+
+  healUndoBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    void runViewerUndoHeal();
+    root.focus({ preventScroll: true });
+  });
+
+  healSaveBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    void runViewerSaveHeal();
+    root.focus({ preventScroll: true });
+  });
+
+  // Allow Alt+Right-Click brush resize even if cursor is outside the image edge
+  root.addEventListener('pointerdown', (e) => {
+    if (healMode && !healBusy && e.button === 2 && e.altKey) {
+      beginHealResize(e, root);
+    }
+  });
+
+  window.addEventListener('image-edited-externally', (e) => {
+    const p = e.detail?.path;
+    if (!p) return;
+    editedVersions.set(p, Date.now());
+    if (isOpen() && entries[currentIndex]?.path === p) {
+      img.src = viewerSrc(p);
+    }
+  });
+
+  window.addEventListener('watermarks-updated', () => {
+    if (isOpen()) syncTransformBar();
+  });
 
   const paletteToggleBtn = document.getElementById('image-viewer-palette-toggle');
   const syncPaletteToggleUI = (enabled) => {
@@ -1019,7 +1735,7 @@ export function initImageViewer() {
 
   root.addEventListener('click', (e) => {
     if (e.button !== 0) return;
-    if (cropMode || suppressBackdropClose) return;
+    if (cropMode || healResizing || suppressBackdropClose) return;
     // Clicks inside the caption panel or transform toolbar must not dismiss the viewer.
     if (captionPanel && captionPanel.contains(e.target)) return;
     if (transformBar && transformBar.contains(e.target)) return;

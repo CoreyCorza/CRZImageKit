@@ -1,0 +1,295 @@
+/* ── Full-screen Watermark Review Modal ── */
+
+.wm-review {
+  position: fixed;
+  inset: 0;
+  z-index: 13500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 58px 24px 76px;
+  box-sizing: border-box;
+  background: rgba(8, 9, 12, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.wm-review[hidden] {
+  display: none !important;
+}
+
+.wm-review-topbar {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 13520;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 5px 8px 5px 12px;
+  border: 1px solid var(--bg-popover-border);
+  border-radius: 10px;
+  background: var(--bg-popover);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+}
+
+.wm-review-counter {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wm-review-filename {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 280px;
+}
+
+.wm-review-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+.wm-review-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.wm-review-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background var(--hover-transition) ease, color var(--hover-transition) ease;
+}
+
+.wm-review-close:hover {
+  background: var(--widget1-hover);
+  color: var(--text);
+}
+
+/* ── Main image stage ── */
+
+.wm-review-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: calc(100vw - 120px);
+  max-height: calc(100vh - 140px);
+  cursor: default;
+}
+
+.wm-review-img {
+  display: block;
+  max-width: calc(100vw - 120px);
+  max-height: calc(100vh - 140px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.48);
+  -webkit-user-drag: none;
+}
+
+.wm-review-orig-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 5;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(16, 18, 24, 0.82);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  color: #cfe4ff;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+.wm-review-orig-badge[hidden] {
+  display: none !important;
+}
+
+.wm-review-boxes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.wm-review-boxes[hidden] {
+  display: none !important;
+}
+
+.wm-review-box {
+  position: absolute;
+  border: 1.5px solid rgba(96, 165, 250, 0.95);
+  background: rgba(96, 165, 250, 0.14);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.45);
+  box-sizing: border-box;
+}
+
+/* ── Prev / Next navigation arrows ── */
+
+.wm-review-nav {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 13515;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--bg-popover-border);
+  border-radius: 999px;
+  background: var(--bg-popover);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background var(--hover-transition) ease, color var(--hover-transition) ease, opacity var(--hover-transition) ease;
+}
+
+.wm-review-nav--prev {
+  left: 16px;
+}
+
+.wm-review-nav--next {
+  right: 16px;
+}
+
+.wm-review-nav:hover:not(:disabled) {
+  background: var(--widget1-hover);
+  color: var(--text);
+}
+
+.wm-review-nav:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+/* ── Bottom floating action bar ── */
+
+.wm-review-actions {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 13520;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--bg-popover-border);
+  border-radius: 11px;
+  background: var(--bg-popover);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+}
+
+.wm-review-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--hover-transition) ease, filter var(--hover-transition) ease, color var(--hover-transition) ease;
+}
+
+.wm-review-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.wm-review-btn kbd {
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.22);
+  color: inherit;
+  opacity: 0.8;
+}
+
+.wm-review-btn--keep {
+  background: var(--accent);
+  color: #101216;
+}
+
+.wm-review-btn--keep:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.wm-review-btn--discard {
+  background: var(--widget1);
+  color: var(--text);
+}
+
+.wm-review-btn--discard:hover:not(:disabled) {
+  background: var(--widget1-hover);
+}
+
+.wm-review-btn--flag {
+  background: rgba(199, 154, 94, 0.18);
+  color: #e6be83;
+}
+
+.wm-review-btn--flag:hover:not(:disabled) {
+  background: rgba(199, 154, 94, 0.3);
+  color: #f6d7a7;
+}
+
+.wm-review-btn--delete {
+  background: var(--danger-dim);
+  color: #f4a4a4;
+}
+
+.wm-review-btn--delete:hover:not(:disabled) {
+  background: rgba(201, 88, 88, 0.34);
+  color: #ffd8d8;
+}
+
+.wm-review-stats {
+  padding: 0 6px 0 4px;
+  font-size: 11px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

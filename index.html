@@ -448,8 +448,11 @@
     <div class="shortcuts-row"><span>Reveal Control 1 (Edit Dataset)</span><kbd>Hold click / Space</kbd></div>
     <div class="shortcuts-row"><span>Toggle crop</span><kbd>C</kbd></div>
     <div class="shortcuts-row"><span>Apply crop (crop mode)</span><kbd>Space</kbd></div>
+    <div class="shortcuts-row"><span>Heal brush (Big-LaMa)</span><kbd>B</kbd></div>
+    <div class="shortcuts-row"><span>Brush size</span><kbd>Alt + RMB / [ ]</kbd></div>
+    <div class="shortcuts-row"><span>Save / undo heal</span><kbd>Ctrl+S / Ctrl+Z</kbd></div>
     <div class="shortcuts-row"><span>Delete image</span><kbd>X</kbd></div>
-    <div class="shortcuts-row"><span>Close / exit crop</span><kbd>Esc</kbd></div>
+    <div class="shortcuts-row"><span>Close / exit tool</span><kbd>Esc</kbd></div>
   </div>
 
   <div class="toast" id="select-mode-toast" role="status" aria-hidden="true">
@@ -498,6 +501,36 @@
           <path d="M21 3v5h-5"/>
         </svg>
       </button>
+      <span class="viewer-transform-sep" aria-hidden="true"></span>
+      <button type="button" class="viewer-transform-btn" id="viewer-heal-toggle" aria-pressed="false" aria-label="Heal brush (B)" data-tooltip="Heal brush (B)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m18 2 4 4"/>
+          <path d="m17 7 3-3"/>
+          <path d="M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5"/>
+          <path d="m9 11 4 4"/>
+          <path d="m5 19-3 3"/>
+        </svg>
+      </button>
+      <div class="viewer-heal-size-wrap" id="viewer-heal-size-wrap" hidden>
+        <input type="range" id="viewer-heal-size" class="viewer-heal-slider" min="10" max="120" step="2" value="36" aria-label="Heal brush size" autocomplete="off">
+        <span class="viewer-heal-size-val" id="viewer-heal-size-val">36</span>
+      </div>
+      <button type="button" class="viewer-transform-btn viewer-transform-btn--pill" id="viewer-heal-autoclean" hidden aria-label="Auto-clean detected watermark regions">
+        <span>Clean</span>
+      </button>
+      <button type="button" class="viewer-transform-btn" id="viewer-heal-undo" hidden aria-label="Undo heal (Ctrl+Z)" data-tooltip="Undo heal (Ctrl+Z)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 14 4 9l5-5"/>
+          <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>
+        </svg>
+      </button>
+      <button type="button" class="viewer-transform-btn viewer-transform-btn--save" id="viewer-heal-save" hidden aria-label="Save healed image (Ctrl+S)" data-tooltip="Save changes (Ctrl+S)">
+        <span>Save</span>
+      </button>
+      <span class="viewer-heal-status" id="viewer-heal-status" hidden aria-live="polite">
+        <span class="viewer-heal-spinner" id="viewer-heal-spinner" hidden aria-hidden="true"></span>
+        <span id="viewer-heal-status-text"></span>
+      </span>
     </div>
     <button type="button" class="viewer-palette-toggle" id="image-viewer-palette-toggle" aria-pressed="false" aria-label="Toggle caption helper" data-tooltip="Show Caption Helper">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

@@ -1,6 +1,7 @@
 mod batch_ops;
 mod dataset_health;
 mod insert_word;
+mod lama_inpaint;
 mod move_to;
 mod watchdog;
 mod watermark_scan;
@@ -1472,6 +1473,14 @@ pub fn run() {
             watchdog::start_watch,
             watchdog::set_conversion_paused,
             watchdog::stop_watch,
+            lama_inpaint::inpaint_image,
+            lama_inpaint::undo_inpaint,
+            lama_inpaint::save_inpaint_draft,
+            lama_inpaint::get_inpaint_draft_state,
+            lama_inpaint::discard_inpaint_draft,
+            lama_inpaint::stop_lama_inpaint,
+            lama_inpaint::clean_watermarks_batch,
+            lama_inpaint::cancel_watermark_clean,
         ])
         .setup(|app| {
             // Restore the watch folders persisted from the last session so the
@@ -1493,6 +1502,8 @@ pub fn run() {
                 if let Some(mut child) = child_opt {
                     kill_llama_process(&mut child, app_handle);
                 }
+                lama_inpaint::shutdown_worker();
+                lama_inpaint::cleanup_all_drafts();
             }
         });
 }
