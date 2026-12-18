@@ -3,7 +3,7 @@
    `title` → `data-tooltip` in JS and render this layer instead. */
 
 #app-tooltip {
-  --app-tooltip-z: 10000;
+  --app-tooltip-z: 15000;
 
   position: fixed;
   z-index: var(--app-tooltip-z);

@@ -285,7 +285,7 @@
             <!-- Resting Floating Capsule Bar (Always Visible) -->
             <div class="ac-capsule-bar">
               <!-- Mode switcher button: Utilities <-> Autocaption -->
-              <button type="button" class="capsule-mode-btn" id="capsule-mode-toggle" data-tooltip="Switch to Autocaption" aria-label="Switch to Autocaption">
+              <button type="button" class="capsule-mode-btn" id="capsule-mode-toggle" data-tooltip="Switch to Autocaption" data-tooltip-pos="left" aria-label="Switch to Autocaption">
                 <svg class="capsule-mode-icon capsule-mode-icon--ac" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></svg>
                 <svg class="capsule-mode-icon capsule-mode-icon--util" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.29 7.12L12 12l8.71-4.88"/><path d="M12 22V12"/></svg>
                 <span class="capsule-mode-dot" id="capsule-ac-dot" hidden></span>
@@ -310,7 +310,7 @@
 
               <!-- AUTOCAPTION BAR CONTENT -->
               <div class="ac-bar-content">
-                <button type="button" class="ac-capsule-status-btn" id="ac-capsule-status-btn" title="Click to expand or collapse Autocaption">
+                <button type="button" class="ac-capsule-status-btn" id="ac-capsule-status-btn">
                   <span class="ac-status-dot" id="ac-status-dot" data-state="idle"></span>
                   <span id="auto-caption-status" class="autocaption-status">Ready</span>
                 </button>
@@ -342,10 +342,14 @@
               </div>
 
               <!-- Shared expand / collapse chevron -->
-              <button type="button" id="autocaption-minimize-btn" class="autocaption-minimize-btn" aria-label="Expand or collapse bottom bar" title="Expand / Collapse">
+              <button type="button" id="autocaption-minimize-btn" class="autocaption-minimize-btn" aria-label="Expand or collapse bottom bar" data-tooltip="Expand / Collapse" data-tooltip-pos="right">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>
               </button>
             </div>
+          </div>
+          <div class="capsule-hud-bars" id="capsule-hud-bars" hidden aria-label="Dataset aspect ratio and caption status">
+            <div class="capsule-hud-pill" id="capsule-hud-aspect"></div>
+            <div class="capsule-hud-pill" id="capsule-hud-captions"></div>
           </div>
         </div>
       </div>

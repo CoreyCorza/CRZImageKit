@@ -1,3 +1,5 @@
+import '../css/tooltip.css';
+
 const SELECTOR = '[data-tooltip]';
 const TIP_ID = 'app-tooltip';
 
@@ -26,10 +28,15 @@ function positionTip(el, owner) {
   const gap = 6;
   const tw = el.offsetWidth;
   const th = el.offsetHeight;
+  const pos = owner.getAttribute('data-tooltip-pos');
   let left;
   let top;
-  if (owner.closest('.toolpanel')) {
-    left = r.left - tw - gap;
+  if (pos === 'left' || owner.closest('.toolpanel')) {
+    const sideGap = pos === 'left' ? 12 : gap;
+    left = r.left - tw - sideGap;
+    top = r.top + (r.height - th) / 2;
+  } else if (pos === 'right') {
+    left = r.right + 12;
     top = r.top + (r.height - th) / 2;
   } else {
     left = r.left + r.width / 2 - tw / 2;

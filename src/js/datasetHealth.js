@@ -17,6 +17,7 @@ import {
   onCaptionChanged,
   imageCountEl,
   emptyState,
+  isEditDatasetActive,
 } from './state.js';
 import {
   refreshVisibleVerifyFlags,
@@ -104,6 +105,9 @@ export function initDatasetHealth({ jumpToPath } = {}) {
   const resultsEl = document.getElementById('health-results');
   const aspectBoxEl = document.getElementById('health-aspect-box');
   const captionsBoxEl = document.getElementById('health-captions-box');
+  const hudWrapEl = document.getElementById('capsule-hud-bars');
+  const hudAspectEl = document.getElementById('capsule-hud-aspect');
+  const hudCaptionsEl = document.getElementById('capsule-hud-captions');
   const staleNoteEl = document.getElementById('health-stale-note');
   const headerDot = document.getElementById('header-health-dot');
   if (!analyzeBtn || !resultsEl) return;
@@ -244,7 +248,70 @@ export function initDatasetHealth({ jumpToPath } = {}) {
     return { counts, measured };
   }
 
+  function renderHudBars() {
+    if (!hudWrapEl || !hudAspectEl || !hudCaptionsEl) return;
+    if (entries.length === 0 || isEditDatasetActive()) {
+      hudWrapEl.hidden = true;
+      return;
+    }
+    hudWrapEl.hidden = false;
+
+    // 1. Aspect ratios pill
+    const isFreshReport = Boolean(lastReport && analyzedFolder === currentFolder && analyzedCount === entries.length);
+    let counts;
+    let totalDims = 0;
+    if (isFreshReport && lastReport.aspect?.counts) {
+      counts = lastReport.aspect.counts;
+      totalDims = (counts.square || 0) + (counts.landscape || 0) + (counts.portrait || 0);
+    } else {
+      const live = computeLiveAspectCounts();
+      counts = live.counts;
+      totalDims = live.measured;
+    }
+
+    if (totalDims === 0) {
+      hudAspectEl.innerHTML = `<div class="capsule-hud-bar" data-tooltip="Aspect Ratios: reading dimensions…"></div>`;
+    } else {
+      const sq = counts.square || 0;
+      const la = counts.landscape || 0;
+      const po = counts.portrait || 0;
+      const pctSq = (sq / totalDims) * 100;
+      const pctLa = (la / totalDims) * 100;
+      const pctPo = (po / totalDims) * 100;
+      const segs = [];
+      if (sq > 0) segs.push(`<div class="capsule-hud-seg capsule-hud-seg--sq" style="width:${pctSq.toFixed(2)}%" data-tooltip="Square: ${sq} (${Math.round(pctSq)}%)"></div>`);
+      if (la > 0) segs.push(`<div class="capsule-hud-seg capsule-hud-seg--la" style="width:${pctLa.toFixed(2)}%" data-tooltip="Landscape: ${la} (${Math.round(pctLa)}%)"></div>`);
+      if (po > 0) segs.push(`<div class="capsule-hud-seg capsule-hud-seg--po" style="width:${pctPo.toFixed(2)}%" data-tooltip="Portrait: ${po} (${Math.round(pctPo)}%)"></div>`);
+      hudAspectEl.innerHTML = `<div class="capsule-hud-bar">${segs.join('')}</div>`;
+    }
+
+    // 2. Captions pill
+    const total = entries.length;
+    let captioned = 0;
+    for (const e of entries) {
+      const text = e?.path ? getCaptionForPath(e.path) : '';
+      if (text && text.trim().length > 0) captioned += 1;
+    }
+    const missing = total - captioned;
+    const pctDone = (captioned / total) * 100;
+    const pctMiss = (missing / total) * 100;
+    const capSegs = [];
+    if (captioned > 0) capSegs.push(`<div class="capsule-hud-seg capsule-hud-seg--done" style="width:${pctDone.toFixed(2)}%" data-tooltip="Captioned: ${captioned} / ${total} (${Math.round(pctDone)}%)"></div>`);
+    if (missing > 0) capSegs.push(`<div class="capsule-hud-seg capsule-hud-seg--miss" style="width:${pctMiss.toFixed(2)}%" data-tooltip="Missing captions: ${missing} / ${total} (${Math.round(pctMiss)}%)"></div>`);
+    hudCaptionsEl.innerHTML = `<div class="capsule-hud-bar">${capSegs.join('')}</div>`;
+  }
+
+  let hudRaf = 0;
+  function scheduleHudRefresh() {
+    if (hudRaf) return;
+    hudRaf = requestAnimationFrame(() => {
+      hudRaf = 0;
+      renderHudBars();
+    });
+  }
+
   function renderAspectTopBar() {
+    renderHudBars();
     if (!aspectBoxEl) return;
     const isFreshReport = Boolean(lastReport && analyzedFolder === currentFolder && analyzedCount === entries.length);
     let counts;
@@ -308,6 +375,7 @@ export function initDatasetHealth({ jumpToPath } = {}) {
   }
 
   function renderCaptionsTopBar() {
+    renderHudBars();
     if (!captionsBoxEl) return;
     const total = entries.length;
     if (total === 0) {
@@ -721,7 +789,19 @@ export function initDatasetHealth({ jumpToPath } = {}) {
 
   renderAspectTopBar();
   renderCaptionsTopBar();
-  onCaptionChanged(() => renderCaptionsTopBar());
+  onCaptionChanged(() => {
+    renderCaptionsTopBar();
+    scheduleHudRefresh();
+  });
+
+  // Keep the persistent bottom HUD bars live-synced as thumbnails load, folders change, or images are deleted.
+  listen('thumb-ready', () => scheduleHudRefresh()).catch(() => {});
+  listen('scan-complete', () => scheduleHudRefresh()).catch(() => {});
+  window.addEventListener('edit-dataset-state-changed', () => scheduleHudRefresh());
+  if (imageCountEl && typeof MutationObserver !== 'undefined') {
+    const obs = new MutationObserver(() => scheduleHudRefresh());
+    obs.observe(imageCountEl, { childList: true, characterData: true, subtree: true });
+  }
 
   return {
     onPopoverOpen() {
